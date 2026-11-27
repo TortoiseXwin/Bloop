@@ -1,0 +1,13 @@
+
+
+const CALL_COINS_PER_RUPEE = 3;  // audio/video call billing rate (1 coin = 0.333)
+const CHAT_COINS_PER_RUPEE = 2;
+const CALL_MICROPAISE_PER_COIN = 10000 / 3;
+const CHAT_MICROPAISE_PER_COIN = 500;
+
+module.exports = {
+CALL_COINS_PER_RUPEE,
+CHAT_COINS_PER_RUPEE,
+CALL_MICROPAISE_PER_COIN,
+CHAT_MICROPAISE_PER_COIN,
+};

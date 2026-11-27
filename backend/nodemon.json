@@ -1,0 +1,31 @@
+{
+    "watch": [
+        "server.js",
+        "app.js",
+        "emitter.js",
+        "logger.js",
+        "swagger.js",
+        "config",
+        "middleware",
+        "routes",
+        "services",
+        "sockets",
+        "utils",
+        "workers"
+    ],
+    "ext": "js,json",
+    "ignore": [
+        "node_modules",
+        "tests",
+        "__mocks__",
+        "data",
+        "migrations",
+        "scripts",
+        "sql",
+        "**/*.test.js"
+    ],
+    "legacyWatch": true,
+    "pollingInterval": 2000,
+    "delay": 500,
+    "signal": "SIGTERM"
+}
