@@ -205,6 +205,7 @@ function initCleanupService(pool, redisClient, io) {
         }, hourMs);
         console.log('📅 Daily auto-approval batch: initialized - runs every hour');
     }
+}
 
     // Delete all social-DM messages older than 24h (ephemeral for guests + signed-in alike).
     // Premium-chat messages are excluded - they are paid financial records.
@@ -635,15 +636,16 @@ function initCleanupService(pool, redisClient, io) {
 
     // Orders still 'created' 10 min - 24 h after checkout: the buyer may have paid but the verify call and
     // the webhook both missed. Ask Razorpay for captured payments and credit them through the normal path.
+    // The webhook both missed. Ask Razorpay for captured payments and credit them through the normal path.
     async function sweepStuckPaymentOrders() {
         if (!pgPool || !process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) return;
-        const { rows } = await pgPool.query(`
-    SELECT razorpay_order_id FROM razorpay_transactions
-    WHERE status = 'created'
-      AND created_at < NOW() - INTERVAL '10 minutes'
-      AND created_at > NOW() - INTERVAL '24 hours'
-    ORDER BY created_at LIMIT 20
-  `);
+        const { rows } = await pgPool.query(
+            `SELECT razorpay_order_id FROM razorpay_transactions
+          WHERE status = 'created'
+            AND created_at < NOW() - INTERVAL '10 minutes'
+            AND created_at > NOW() - INTERVAL '24 hours'
+          ORDER BY created_at LIMIT 20`
+        );
         if (rows.length) {
             const Razorpay = require('razorpay');
             const razorpay = new Razorpay({ key_id: process.env.RAZORPAY_KEY_ID, key_secret: process.env.RAZORPAY_KEY_SECRET });
@@ -651,8 +653,562 @@ function initCleanupService(pool, redisClient, io) {
             const { withTransaction } = require('./idempotencyService');
             const commission = require('./commissionService');
             for (const { razorpay_order_id: orderId } of rows) {
+                try {
+                    const list = await razorpay.orders.fetchPayments(orderId);
+                    const captured = (list.items || []).find(p => p.status === 'captured');
+                    if (!captured) continue;
+                    const result = await withTransaction(pgPool, client => creditCoinPurchase(client, captured, { source: 'sweeper' }));
+                    if (!result.duplicate) {
+                        console.error(`[payment-sweep] recovered uncredited payment ${captured.id} for order ${orderId}`);
+                        commission.creditCoinPurchaseNow(result.commission).catch(err => console.error('[payment-sweep] commission:', err.message));
+                        rescorcCallBillingTimer(result.userId, result.newBalance).catch(() => { });
+                    }
+                } catch (err) {
+                    console.error(`[payment-sweep] ${orderId}:`, err.message);
+                }
+            }
+        }
+        await pgPool.query(
+            `UPDATE razorpay_transactions SET status = 'abandoned'
+          WHERE status = 'created' AND created_at <= NOW() - INTERVAL '24 hours'`
+        );
+    }
+
+    // Daily drift detector (log-only): earner wallet vs its ledger, and impossible coin states.
+    async function reconcileBalances() {
+        if (!pgPool) return;
+        const drift = await pgPool.query(
+            `SELECT u.uuid, u.earner_wallet_paise AS wallet, COALESCE(l.total, 0) AS ledger
+           FROM users u
+           LEFT JOIN (SELECT user_uuid, SUM(change) AS total FROM earner_wallet_ledger GROUP BY user_uuid) l ON l.user_uuid = u.uuid
+          WHERE COALESCE(u.earner_wallet_paise, 0) <> COALESCE(l.total, 0)
+            AND (u.earner_wallet_paise IS NOT NULL OR l.total IS NOT NULL)
+          LIMIT 50`
+        );
+        const bad = await pgPool.query(
+            `SELECT uuid, coin_balance, coin_hold FROM users
+          WHERE coin_balance < 0 OR COALESCE(coin_hold, 0) > coin_balance LIMIT 50`
+        );
+        const minutesDrift = await findMinutesDrift(pgPool);
+        if (minutesDrift.length) console.error(`[reconcile] ${minutesDrift.length}+ earners' unpaid minutes differ from earner_minutes_ledger`, minutesDrift.slice(0, 5));
+        const holdDrift = await coinHolds.reconcile(pgPool);
+        if (holdDrift.length) console.error(`[reconcile] ${holdDrift.length}+ users' coin_hold differs from open coin_holds rows: `, holdDrift.slice(0, 5));
+        if (drift.rows.length) console.error(`[reconcile] ${drift.rows.length}+ earner wallets differ from earner_wallet_ledger: `, drift.rows.slice(0, 5));
+        if (bad.rows.length) console.error(`[reconcile] ${bad.rows.length}+ users with negative balance or hold > balance: `, bad.rows.slice(0, 5));
+        if (redisDb) await redisDb.set('reconcile:last', JSON.stringify({ at: new Date().toISOString(), walletDrift: drift.rows.length, minutesDrift: minutesDrift.length, badCoinState: bad.rows.length }), { EX: 3 * 24 * 3600 }).catch(() => { });
+    }
+
+    // Referrer commission for sweeper-settled calls now runs in callBillingService.afterPaidSettle.
+
+    // An orphaned call has no liveness signal, so bill at most this much of it. Matches the
+    // 30-minute candidate threshold below: a call that old is closed by this sweep anyway.
+    const ORPHAN_MAX_BILLABLE_SECS = 30 * 60;
+
+    // Sweep call_sessions stuck in 'active' for > 30 minutes (network-dead calls that never
+    // posted /calls/end). Bills caller and credits earner using the same formula as
+    // callRoutes.js to prevent revenue leakage from dropped calls.
+    // Processes up to 10 sessions per sweep; subsequent runs pick up the rest.
+    async function sweepOrphanActiveCalls() {
+        if (!pgPool || !redisDb) return;
+
+        // Identify candidates without a global lock
+        const { rows: candidates } = await pgPool.query(
+            `SELECT id FROM call_sessions
+          WHERE status = 'active'
+            AND started_at < NOW() - INTERVAL '30 minutes'
+          LIMIT 10`
+        );
+        if (!candidates.length) return;
+
+        let closed = 0;
+        for (const { id: callId } of candidates) {
+            const txClient = await pgPool.connect();
+            try {
+                await txClient.query('BEGIN');
+
+                // Re-acquire with row lock; SKIP LOCKED prevents concurrent sweepers from
+                // double-billing the same session.
+                // Guard: receiver_uuid IS NOT NULL - ring-group rows where no earner ever won
+                // must not be billed (the call never actually connected).
+                const lockResult = await txClient.query(
+                    `SELECT cs.id, cs.caller_uuid, cs.receiver_uuid, cs.call_type, cs.mode,
+                        cs.locked_rate_coins, cs.started_at, cs.billing_endat,
+                        cs.earner_tier_at_start,
+                        cs.earner_audio_rate_paise_per_min,
+                        cs.earner_video_rate_paise_per_min,
+                        EXTRACT(EPOCH FROM (NOW() - cs.started_at))::int AS server_secs
+                   FROM call_sessions cs
+                  WHERE cs.id = $1 AND cs.status = 'active'
+                    AND cs.receiver_uuid IS NOT NULL
+                  FOR UPDATE SKIP LOCKED`,
+                    [callId]
+                );
+                if (!lockResult.rows[0]) {
+                    await txClient.query('ROLLBACK');
+                    continue; // already processed or locked by another sweeper
+                }
+
+                const session = lockResult.rows[0];
+
+                // Liveness: a call past 30 min with BOTH parties still online is a real long call
+                // (billing timer covers it) - leave it alone until the server max duration.
+                let bothLive = false;
+                if (session.server_secs < CALL_BILLING.CALL_MAX_SECS) {
+                    const [callerUp, earnerUp] = await Promise.all([
+                        presence.isOnline(redisDb, session.caller_uuid).catch(() => true),
+                        presence.isOnline(redisDb, session.receiver_uuid).catch(() => true),
+                    ]);
+                    if (callerUp && earnerUp) {
+                        await txClient.query('ROLLBACK');
+                        continue;
+                    }
+                } else {
+                    bothLive = true;
+                }
+
+                // Billing-registration marker. Both billing-start paths (PUT /calls/:id/start and
+                // the socket call:offer handler) add the call to call:billing_watchlist; billing_endat
+                // (re-arm/rescore) and earner_tier_at_start (PUT /start) are only written once the
+                // call actually connected. With none of them the call never registered billing -
+                // e.g. a matchmaking row set active at accept but stuck in a consent hold - so close
+                // it without charging. A Redis read failure skips the call this round (fail closed).
+                let watchScore;
+                try {
+                    watchScore = await redisDb.zScore('call:billing_watchlist', callId);
+                } catch (err) {
+                    await txClient.query('ROLLBACK');
+                    console.error('[mm-sweep:orphan-active-calls] watchlist read failed for ${callId}:', err.message);
+                    continue;
+                }
+
+                if (watchScore == null && !session.billing_endat && !session.earner_tier_at_start) {
+                    await coinHolds.settle(txClient, callId, 'released');
+                    await txClient.query(
+                        `UPDATE call_sessions
+                        SET status = 'ended', ended_at = NOW(),
+                            duration_seconds = 0, coins_charged = 0, earning_paise_awarded = 0,
+                            free_seconds_used = 0, chargeable_duration_seconds = 0,
+                            base_earning_paise = 0, settled_at = NOW()
+                      WHERE id = $1`,
+                        [callId]
+                    );
+                    await txClient.query('COMMIT');
+                    redisDb.del(`matchmaking:earner:active:${session.receiver_uuid}`).catch(() => { });
+                    clearActiveCallMarkers(callId, session.caller_uuid, session.receiver_uuid);
+                    console.warn('[mm-sweep:orphan-active-calls] Closed call ${callId} with no charge - billing never registered');
+                    closed++;
+                    continue;
+                }
+
+                const duration = Math.min(session.server_secs, bothLive ? CALL_BILLING.CALL_MAX_SECS : ORPHAN_MAX_BILLABLE_SECS);
+
+                if (FREE_CALL_MODES.has(session.mode)) {
+                    const { duration: freeDur } = await settleFreeCall(txClient, session, duration);
+                    await txClient.query('COMMIT');
+                    afterFreeSettle(pgPool, session, freeDur, 'mm-sweep:orphan');
+                    redisDb.del(`matchmaking:earner:active:${session.receiver_uuid}`).catch(() => { });
+                    redisDb.zRem('call:billing_watchlist', callId).catch(() => { });
+                    clearActiveCallMarkers(callId, session.caller_uuid, session.receiver_uuid);
+                    clearBillingTimer(callId);
+                    closed++;
+                    continue;
+                }
+
+                const maxSeconds = session.started_at && session.billing_endat
+                    ? Math.max(0, (new Date(session.billing_endat) - new Date(session.started_at)) / 1000) : Infinity;
+                const settled = await settlePaidCall(txClient, session, { duration, maxSeconds, reasonSuffix: ':auto_closed' });
+                await txClient.query('COMMIT');
+                if (duration >= EARNER_MIN_CALL_SECONDS) recomputeVerificationAsync(pgPool, session.caller_uuid, session.receiver_uuid);
+
+                // Release earner from matchmaking active guard (idempotent) and disarm billing
+                if (redisDb) {
+                    redisDb.del(`matchmaking:earner:active:${session.receiver_uuid}`).catch(() => { });
+                    redisDb.zRem('call:billing_watchlist', callId).catch(() => { });
+                    clearActiveCallMarkers(callId, session.caller_uuid, session.receiver_uuid);
+                }
+                clearBillingTimer(callId);
+
+                afterPaidSettle(pgPool, session, settled, 'mm-sweep:orphan');
+                if (ioInstance) {
+                    const endReason = bothLive ? 'max_duration' : 'call_abandoned';
+                    ioInstance.to(`user:${session.caller_uuid}`).emit('call:force_end', { callId, reason: endReason });
+                    ioInstance.to(`user:${session.receiver_uuid}`).emit('call:force_end', { callId, reason: endReason });
+                }
+                closed++;
+            } catch (err) {
+                await txClient.query('ROLLBACK').catch(() => { });
+                console.error('[mm-sweep:orphan-active-calls] failed for call ${callId}:', err.message);
+            } finally {
+                txClient.release();
+            }
+        }
+
+        if (closed > 0) {
+            console.log(`[mm-sweep:orphan-active-calls] Billed and closed ${closed} orphaned active call(s)`);
+        }
+    }
+
+    // One SCAN + MGET of the payer queue feeds both the stale-payer sweep and the
+    // bucket-depth reconcile (they used to each SCAN the whole queue on the same tick).
+    async function sweepPayerQueue() {
+        if (!redisDb) return;
+        try {
+            // Depth snapshot is taken BEFORE the queue scan: any join/leave that lands after
+            // it changes the counter, so the reconcile CAS skips that bucket this round.
+            const depthKeys = await scanRedisKeys('matchmaking:bucket:depth:*');
+            const depthVals = depthKeys.length ? await redisDb.mGet(depthKeys) : [];
+            const keys = await scanRedisKeys('matchmaking:payer:queue:*');
+            // No .catch: a failed read must abort reconciliation, not look like zero live payers.
+            const vals = keys.length ? await redisDb.mGet(keys) : [];
+            await sweepStalePayers(keys, vals);
+            await reconcileBucketDepths(keys, vals, depthKeys, depthVals);
+        } catch (err) {
+            console.error('[mm-sweep:payer-queue]', err.message);
+        }
+    }
+
+    // Sweep payer queue state keys whose deadline has passed without a successful match.
+    async function sweepStalePayers(keys, vals) {
+        try {
+            if (!keys.length) return;
+
+            let swept = 0;
+            for (let i = 0; i < keys.length; i++) {
+                const raw = vals[i];
+                if (!raw) continue;
+                let qs;
+                try { qs = JSON.parse(raw); } catch { continue; }
+                if (qs.deadline < Date.now()) {
+                    await redisDb.del(keys[i]).catch(() => { });
+                    // Queue state stores the field as `language` (see savePayerQueueState).
+                    if (qs.surface && qs.language) {
+                        mm.decrementBucketDepth(qs.surface, qs.language).catch(() => { });
+                    }
+                    swept++;
+                }
+            }
+            if (swept > 0) console.log(`[mm-sweep:stale-payers] Swept ${swept} expired queue state(s)`);
+        } catch (err) {
+            console.error('[mm-sweep:stale-payers]', err.message);
+        }
+    }
+
+    // Compare-and-set for a depth counter: only write if the value is still what reconcile
+    // read, so a live INCR/DECR in between is never clobbered. SET KEEPTTL preserves the
+    // counter's TTL; 0 deletes the key. ARGV[1] = value read ('' if missing), ARGV[2] = new.
+    const DEPTH_CAS_LUA = `
+local cur = redis.call('GET', KEYS[1])
+if (cur or '') ~= ARGV[1] then return 0 end
+if ARGV[2] == '0' then redis.call('DEL', KEYS[1])
+else redis.call('SET', KEYS[1], ARGV[2], 'KEEPTTL') end
+return 1
+`;
+
+    // Reconcile matchmaking:bucket:depth counters against live payer queue keys.
+    // Counter drift happens when a server crash skips a DECR.
+    async function reconcileBucketDepths(keys, vals, depthKeys, depthVals) {
+        try {
+            // Count live payer queue keys by surface+lang
+            const counts = {};
+            const now = Date.now();
+            for (let i = 0; i < keys.length; i++) {
+                const raw = vals[i];
+                if (!raw) continue;
+                let qs;
+                try { qs = JSON.parse(raw); } catch { continue; }
+                // Queue state stores `language` (not `lang`); depth keys use the normalized form.
+                if (!qs.surface || !qs.language || qs.deadline < now) continue;
+                const bucket = `${qs.surface}:${mm.normalizeLanguage(qs.language)}`;
+                counts[bucket] = (counts[bucket] || 0) + 1;
+            }
+
+            // For each depth key that exists, correct it if it diverges from live count
+            for (let i = 0; i < depthKeys.length; i++) {
+                const dk = depthKeys[i];
+                // dk format: matchmaking:bucket:depth:{surface}:{lang}
+                const parts = dk.split(':');
+                const bucket = `${parts[3]}:${parts[4]}`;
+                const live = counts[bucket] || 0;
+                const stored = parseInt(depthVals[i] || '0', 10);
+                if (stored !== live) {
+                    const applied = await redisDb.eval(DEPTH_CAS_LUA, {
+                        keys: [dk],
+                        arguments: [depthVals[i] || '', String(live)],
+                    }).catch(() => 0);
+                    if (Number(applied) === 1) {
+                        console.log(`[mm-sweep:bucket-depths] Corrected ${dk}: ${stored} -> ${live}`);
+                    }
+                }
+            }
+        } catch (err) {
+            console.error('[mm-sweep:bucket-depths]', err.message);
+        }
+    }
+
+    // Force-end a single active call whose coin budget is exhausted.
+    // Runs the full billing transaction (same logic as sweepOrphanActiveCalls) then returns
+    // { callerId, earnerId } so the caller can emit call:force_end to both parties.
+    async function forceEndCallWithBilling(callId, { isLocalTimer = false, force = false, reason = null } = {}) {
+        if (!pgPool || !redisDb) return null;
+
+        const txClient = await pgPool.connect();
+        try {
+            await txClient.query('BEGIN');
+
+            const lockResult = await txClient.query(
+                `SELECT cs.id, cs.caller_uuid, cs.receiver_uuid, cs.call_type, cs.mode,
+                    cs.locked_rate_coins, cs.started_at, cs.billing_endat,
+                    cs.earner_audio_rate_paise_per_min,
+                    cs.earner_video_rate_paise_per_min,
+                    cs.earner_tier_at_start,
+                    EXTRACT(EPOCH FROM (NOW() - cs.started_at))::int AS server_secs
+               FROM call_sessions cs
+              WHERE cs.id = $1 AND cs.status = 'active'
+                AND cs.receiver_uuid IS NOT NULL
+              FOR UPDATE SKIP LOCKED`,
+                [callId]
+            );
+            if (!lockResult.rows[0] || lockResult.rows[0].call_type === 'chat') {
+                await txClient.query('ROLLBACK');
+                return null; // already ended, locked by another worker, or chat session (no time billing)
+            }
+
+            const session = lockResult.rows[0];
+            const duration = session.server_secs;
+
+            if (FREE_CALL_MODES.has(session.mode)) {
+                const { duration: freeDur } = await settleFreeCall(txClient, session, duration);
+                await txClient.query('COMMIT');
+                afterFreeSettle(pgPool, session, freeDur, 'cleanup/forceEnd');
+                redisDb.del(`matchmaking:earner:active:${session.receiver_uuid}`).catch(() => { });
+                clearActiveCallMarkers(callId, session.caller_uuid, session.receiver_uuid);
+                return { callerId: session.caller_uuid, earnerId: session.receiver_uuid, reason: force ? (reason || 'forced') : 'max_duration' };
+            }
+
+            // -- Fire-time balance re-check -------------------------------------------
+            // Re-read payer's committed balance inside the row lock. A top-up on a different
+            // worker updates the sorted-set score but cannot cancel this worker's setTimeout,
+            // so the timer may fire while the user still has coins. Roll back and re-arm instead.
+            const payerRateCoinsPerMin = payerRate(session.call_type, session.locked_rate_coins);
+
+            // Settle the hold before locking the payer row (lock order call_sessions -> coin_holds -> users);
+            // the re-arm branch below rolls this back with everything else.
+            await coinHolds.settle(txClient, callId, 'converted');
+            const payer = await lockPayerBalance(txClient, session.caller_uuid);
+            // Same per-second funding as settlement (promo uncapped).
+            const fundedSeconds = fundedSecondsFor({
+                rate: payerRateCoinsPerMin,
+                regularBalance: Number(payer.coin_balance),
+                promoBalance: Number(payer.promotional_coin_balance),
+            });
+
+            // force (peer gone) and the max-duration cap settle now instead of re-arming.
+            const atMaxDuration = duration >= CALL_BILLING.CALL_MAX_SECS;
+            const endTag = force ? (reason || 'forced') : (atMaxDuration ? 'max_duration' : 'coins_exhausted');
+            if (!force && !atMaxDuration && duration < fundedSeconds) {
+                await txClient.query('ROLLBACK');
+                const remainingMins = Math.max(0, fundedSeconds - duration) / 60;
+                const newEndAt = new Date(session.started_at).getTime() + fundedSeconds * 1000;
+                await pgPool.query("UPDATE call_sessions SET billing_endat = $1 WHERE id = $2 AND status = 'active'", [new Date(newEndAt), callId]);
+                await redisDb.zAdd('call:billing_watchlist', { score: newEndAt, value: callId }).catch(() => { });
+                // Re-arm only if this worker's timer fired (isLocalTimer=true). For cross-worker
+                // // re-checks (sweeper path) the updated sorted-set score covers the next sweep.
+                if (isLocalTimer) {
+                    registerBillingTimer(callId, newEndAt - Date.now());
+                }
+                emitBillingUpdate(callId, session.caller_uuid, session.receiver_uuid, remainingMins, payerRateCoinsPerMin, newEndAt);
+                console.log(`[billing-recheck] callId=${callId} re-armed newEndAt=${new Date(newEndAt).toISOString()}`);
+                return null;
+            }
+            // -- End re-check ---------------------------------------------------------
+
+            const settled = await settlePaidCall(txClient, session, {
+                duration, maxSeconds: fundedSeconds, reasonSuffix: `:${endTag}`,
+            });
+
+            await txClient.query('COMMIT');
+            if (duration >= EARNER_MIN_CALL_SECONDS) recomputeVerificationAsync(pgPool, session.caller_uuid, session.receiver_uuid);
+
+            redisDb.del(`matchmaking:earner:active:${session.receiver_uuid}`).catch(() => { });
+            clearActiveCallMarkers(callId, session.caller_uuid, session.receiver_uuid);
+            afterPaidSettle(pgPool, session, settled, 'cleanup/forceEnd');
+
+            console.log(`[billing-sweep] Force-ended callId=${callId} callerId=${session.caller_uuid} coins=${settled.coins} earnerPaise=${settled.baseEarningPaise}`);
+            return { callerId: session.caller_uuid, earnerId: session.receiver_uuid, reason: endTag };
+        } catch (err) {
+            await txClient.query('ROLLBACK').catch(() => { });
+            console.error('[billing-sweep] forceEndCallWithBilling failed for ${callId}:', err.message);
+            // Callers ZREM the watchlist entry before calling us; put it back (30 s backoff) so the
+            // 10 s sweeper retries instead of leaving the call active and un-billed until the orphan sweep.
+            await redisDb.zAdd('call:billing_watchlist', { score: Date.now() + 30_000, value: callId }).catch(() => { });
+            return null;
+        } finally {
+            txClient.release();
+        }
+    }
+
+    // Register a precise per-call setTimeout that fires at the exact exhaustion moment.
+    // clearBillingTimer must be called when the call ends normally (REST /end or socket call:end).
+    // If this worker dies before the timer fires, the 10s sweeper picks up the sorted-set entry.
+    function registerBillingTimer(callId, msFromNow) {
+        clearBillingTimer(callId); // cancel any stale timer for this call
+        const delay = Math.max(msFromNow, 1000); // minimum is to avoid immediate re-fire
+        const handle = setTimeout(async () => {
+            billingTimers.delete(callId);
+            // Remove from sorted set before billing so the sweeper doesn't also process it
+            await redisDb.zRem('call:billing_watchlist', callId).catch(() => { });
+            try {
+                const result = await forceEndCallWithBilling(callId, { isLocalTimer: true });
+                if (result && ioInstance) {
+                    const { callerId, earnerId, reason } = result;
+                    ioInstance.to(`user:${callerId}`).emit('call:force_end', { callId, reason });
+                    ioInstance.to(`user:${earnerId}`).emit('call:force_end', { callId, reason });
+                }
+            } catch (err) {
+                console.error('[billing-timer] Error for ${callId}:', err.message);
+            }
+        }, delay);
+        billingTimers.set(callId, handle);
+    }
+    function emitBillingUpdate(callId, callerId, receiverId, affordableMinutes, rateCoinsPerMin, endsAt) {
+        if (!ioInstance) return;
+        const payload = { callId, affordableMinutes, rateCoinsPerMin, endsAt, exhaustAt: endsAt - 30_000, rescored: true };
+        ioInstance.to(`user:${callerId}`).emit('call:billing_info', payload);
+        if (receiverId) ioInstance.to(`user:${receiverId}`).emit('call:billing_info', payload);
+    }
+
+    function clearBillingTimer(callId) {
+        const handle = billingTimers.get(callId);
+        if (handle) {
+            clearTimeout(handle);
+            billingTimers.delete(callId);
+        }
+    }
+
+    // Called after any coin credit (purchase / daily earn / generic earn) to update the
+    // exhaustion score for any active call the user is currently in as the payer.
+    async function rescorcCallBillingTimer(userId, newCoinBalance) {
+        if (!pgPool || !redisDb) return;
+        try {
+            const { rows } = await pgPool.query(
+                `SELECT id, call_type, mode, receiver_uuid, started_at, locked_rate_coins,
+                    COALESCE(EXTRACT(EPOCH FROM (NOW() - started_at))::int, 0) AS elapsed_secs
+               FROM call_sessions
+              WHERE caller_uuid = $1 AND status = 'active' LIMIT 1`,
+                [userId]
+            );
+            if (!rows[0]) return;
+            const { id: callId, call_type, mode, receiver_uuid, started_at, locked_rate_coins, elapsed_secs } = rows[0];
+            if (call_type === 'chat' || FREE_CALL_MODES.has(mode) || !started_at) return;
+            if (await redisDb.get(`call:hangup:${callId}`).catch(() => null)) return;
+            const rateCoinsPerMin = payerRate(call_type, locked_rate_coins);
+            const promoRow = await pgPool.query('SELECT promotional_coin_balance FROM users WHERE uuid = $1', [userId]);
+            const promoBalance = Number(promoRow.rows[0]?.promotional_coin_balance) || 0;
+            // Coins are charged at call end, so the stored balance still includes what this call has used.
+            // Same per-second funding as settlement (promo uncapped).
+            const fundedSeconds = fundedSecondsFor({ rate: rateCoinsPerMin, regularBalance: newCoinBalance, promoBalance });
+            const cappedSeconds = Math.min(fundedSeconds, CALL_BILLING.CALL_MAX_SECS + 30);
+            const maxMins = Math.max(0, cappedSeconds - elapsed_secs) / 60;
+            const newEndAt = new Date(started_at).getTime() + cappedSeconds * 1000;
+
+            // Serialize with forceEndCallWithBilling via the same call_sessions row lock.
+            // The UPDATE acquires an exclusive lock on the row -- the same row force-end
+            // targets with FOR UPDATE SKIP LOCKED. Two orderings, both correct:
+            //   (a) We win the lock first -> force-end's SKIP LOCKED returns 0 rows -> defers
+            //       to the 10s sweeper, which will see the updated balance by then.
+            //   (b) Force-end wins the lock first -> we block until force-end commits.
+            //       After commit status='ended' -> rowCount=0 -> we exit early with no
+            //       Redis update. The call was already correctly ended.
+            // No lock on the users table is introduced here.
+            const lockClient = await pgPool.connect();
+            let callStillActive = false;
+            try {
+                await lockClient.query('BEGIN');
+                const { rowCount } = await lockClient.query(
+                    `UPDATE call_sessions SET billing_endat = $1
+                  WHERE id = $2 AND status = 'active'`,
+                    [new Date(newEndAt), callId]
+                );
+                await lockClient.query('COMMIT');
+                callStillActive = rowCount > 0;
+            } catch (err) {
+                await lockClient.query('ROLLBACK').catch(() => { });
+                throw err;
+            } finally {
+                lockClient.release();
+            }
+
+            if (!callStillActive) return; // force-end committed while we waited - nothing to do.
+
+            await redisDb.zAdd('call:billing_watchlist', { score: newEndAt, value: callId });
+            // Update the local timer only if this call is registered on THIS worker.
+            // For cross-worker top-ups the fire-time re-check in forceEndCallWithBilling
+            // is the real safety net; updating the sorted-set score is sufficient here.
+            if (billingTimers.has(callId)) {
+                registerBillingTimer(callId, newEndAt - Date.now());
+            }
+            emitBillingUpdate(callId, userId, receiver_uuid, maxMins, rateCoinsPerMin, newEndAt);
+            console.log(`[billing-rescore] callId=${callId} userId=${userId} newBalance=${newCoinBalance} newEndAt=${new Date(newEndAt).toISOString()}`);
+        } catch (err) {
+            console.error('[billing-rescore]', err.message);
+        }
+    }
+
+    // Scan the billing watchlist sorted set for calls whose coin budget has expired.
+    // Runs every 10 s. Uses SKIP LOCKED so multiple workers don't double-bill.
+    async function sweepOverdueCallBilling() {
+        if (!redisDb || !ioInstance) return;
+
+        const now = Date.now();
+        // Get all calls whose score (exhaustion timestamp) is <= now
+        let overdueCalls;
+        try {
+            // node-redis v4: zRangeByScore(key, min, max)
+            overdueCalls = await redisDb.zRangeByScore('call:billing_watchlist', 0, now);
+        } catch (err) {
+            console.error('[billing-sweep] watchlist read failed (calls stay un-billed until the next tick):', err.message);
+            overdueCalls = [];
+        }
+
+        if (!overdueCalls || !overdueCalls.length) return;
+
+        console.log(`[billing-sweep] ${overdueCalls.length} call(s) with exhausted coin budget`);
+
+        for (const callId of overdueCalls) {
+            // Remove from watchlist first - idempotent; prevents a second sweep iteration
+            // from picking up the same call while this transaction is in flight.
+            // ZREM doubles as a claim: 0 means another worker's sweep or this call's local timer
+            // already removed it and is handling it - skip the redundant billing transaction.
+            const removed = await redisDb.zRem('call:billing_watchlist', callId).catch(() => null);
+            if (removed === 0) continue;
+
+            try {
+                const result = await forceEndCallWithBilling(callId);
+                if (result) {
+                    const { callerId, earnerId, reason } = result;
+                    ioInstance.to(`user:${callerId}`).emit('call:force_end', { callId, reason });
+                    ioInstance.to(`user:${earnerId}`).emit('call:force_end', { callId, reason });
+                }
+            } catch (err) {
+                console.error(`[billing-sweep] Error processing ${callId}:`, err.message);
+            }
+        }
+    }
+
+    // Manual cleanup trigger (for admin endpoint)
+    async function triggerManualCleanup() {
+        console.log('🧹 Manual cleanup triggered');
+        await runCleanup();
+        return { success: true, message: 'Cleanup completed' };
+    }
 
 
-
-
-
+    module.exports = {
+        initCleanupService,
+        triggerManualCleanup,
+        registerBillingTimer,
+        clearBillingTimer,
+        rescorcCallBillingTimer,
+        forceEndCallWithBilling,
+        clearActiveCallMarkers,
+    };

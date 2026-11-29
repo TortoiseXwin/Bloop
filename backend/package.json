@@ -45,7 +45,6 @@
     "razorpay": "^2.9.6",
     "redis": "^4.6.14",
     "resend": "^6.11.0",
-    "sharp": "^8.35.5",
     "socket.io": "4.7.5",
     "swagger-ui-express": "^5.0.1",
     "twilio": "^5.13.1",
@@ -54,6 +53,7 @@
   "devDependencies": {
     "jest": "^29.7.0",
     "nodemon": "^3.1.0",
+    "sharp": "^0.35.4",
     "supertest": "^7.2.2"
   }
 }
