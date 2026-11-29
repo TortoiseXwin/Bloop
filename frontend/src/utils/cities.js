@@ -1,0 +1,97 @@
+// Major cities by country code – lazy-loaded, searchable
+// Keep bundle size minimal (~15KB) by including top cities per country
+const CITIES_BY_COUNTRY = {
+  'United States': ['New York', 'Los Angeles', 'Chicago', 'Houston', 'Phoenix', 'Philadelphia', 'San Antonio', 'San Diego', 'Dallas', 'San Jose', 'Austin', 'Jacksonville', 'Fort Worth', 'Columbus', 'Charlotte', 'San Francisco', 'Seattle', 'Denver', 'Washington DC', 'Nashville', 'Oklahoma City', 'El Paso', 'Boston', 'Portland', 'Las Vegas', 'Memphis', 'Louisville', 'Baltimore', 'Milwaukee', 'Albuquerque', 'Tucson', 'Fresno', 'Mesa', 'Sacramento', 'Atlanta', 'Kansas City', 'Omaha', 'Colorado Springs', 'Raleigh', 'Long Beach', 'Virginia Beach', 'Miami', 'Oakland', 'Minneapolis', 'Tampa', 'Tulsa', 'Arlington', 'New Orleans'],
+  'Canada': ['Toronto', 'Montreal', 'Vancouver', 'Calgary', 'Edmonton', 'Ottawa', 'Winnipeg', 'Quebec City', 'Hamilton', 'Kitchener', 'London', 'Victoria', 'Halifax', 'Oshawa', 'Windsor', 'Saskatoon', 'Regina', 'Barrie', 'Kelowna'],
+  'United Kingdom': ['London', 'Birmingham', 'Manchester', 'Glasgow', 'Leeds', 'Liverpool', 'Edinburgh', 'Bristol', 'Sheffield', 'Leicester', 'Cardiff', 'Belfast', 'Nottingham', 'Newcastle', 'Brighton', 'Plymouth', 'Reading', 'Aberdeen', 'Oxford', 'Cambridge', 'York', 'Bath', 'Southampton', 'Exeter'],
+  'Australia': ['Sydney', 'Melbourne', 'Brisbane', 'Perth', 'Adelaide', 'Gold Coast', 'Canberra', 'Newcastle', 'Wollongong', 'Hobart', 'Geelong', 'Townsville', 'Cairns', 'Darwin', 'Toowoomba', 'Ballarat', 'Bendigo', 'Mackay', 'Rockhampton'],
+  'India': ['Mumbai', 'Delhi', 'Bangalore', 'Hyderabad', 'Ahmedabad', 'Chennai', 'Kolkata', 'Pune', 'Jaipur', 'Lucknow', 'Kanpur', 'Nagpur', 'Indore', 'Thane', 'Bhopal', 'Visakhapatnam', 'Pimpri-Chinchwad', 'Patna', 'Vadodara', 'Ghaziabad', 'Ludhiana', 'Agra', 'Nashik', 'Ranchi', 'Faridabad', 'Meerut', 'Rajkot', 'Varanasi', 'Srinagar', 'Aurangabad', 'Dhanbad', 'Amritsar', 'Allahabad', 'Gwalior', 'Jabalpur', 'Coimbatore', 'Vijayawada', 'Jodhpur', 'Madurai', 'Raipur', 'Kochi', 'Chandigarh', 'Guwahati', 'Mysore', 'Tiruchirappalli', 'Thiruvananthapuram', 'Dehradun', 'Noida', 'Gurgaon'],
+  'Germany': ['Berlin', 'Hamburg', 'Munich', 'Cologne', 'Frankfurt', 'Stuttgart', 'Düsseldorf', 'Leipzig', 'Dortmund', 'Essen', 'Bremen', 'Dresden', 'Hannover', 'Nuremberg', 'Duisburg', 'Bochum', 'Wuppertal', 'Bielefeld', 'Bonn', 'Münster', 'Mannheim', 'Karlsruhe', 'Augsburg', 'Wiesbaden', 'Heidelberg'],
+  'France': ['Paris', 'Marseille', 'Lyon', 'Toulouse', 'Nice', 'Nantes', 'Strasbourg', 'Montpellier', 'Bordeaux', 'Lille', 'Rennes', 'Reims', 'Saint-Étienne', 'Toulon', 'Le Havre', 'Grenoble', 'Dijon', 'Angers', 'Nîmes', 'Villeurbanne', 'Clermont-Ferrand', 'Aix-en-Provence', 'Brest', 'Tours', 'Limoges'],
+  'Italy': ['Rome', 'Milan', 'Naples', 'Turin', 'Palermo', 'Genoa', 'Bologna', 'Florence', 'Catania', 'Bari', 'Venice', 'Verona', 'Messina', 'Padua', 'Trieste', 'Brescia', 'Prato', 'Parma', 'Modena', 'Reggio Calabria', 'Livorno', 'Ravenna', 'Cagliari', 'Rimini'],
+  'Spain': ['Madrid', 'Barcelona', 'Valencia', 'Seville', 'Zaragoza', 'Málaga', 'Murcia', 'Palma', 'Las Palmas', 'Bilbao', 'Alicante', 'Córdoba', 'Valladolid', 'Vigo', 'Gijón', 'Granada', 'Elche', 'Oviedo', 'Cartagena', 'Teresina', 'João Pessoa', 'Natal'],
+  'Netherlands': ['Amsterdam', 'Rotterdam', 'The Hague', 'Utrecht', 'Eindhoven', 'Groningen', 'Tilburg', 'Almere', 'Breda', 'Nijmegen', 'Haarlem', 'Arnhem', 'Enschede', 'Amersfoort', 'Zaandam', 'Apeldoorn', 'Leiden', 'Dordrecht', 'Zoetermeer'],
+  'Sweden': ['Stockholm', 'Gothenburg', 'Malmö', 'Uppsala', 'Västerås', 'Örebro', 'Norrköping', 'Helsingborg', 'Jönköping', 'Umeå', 'Lund', 'Borås', 'Sundsvall', 'Gävle'],
+  'Norway': ['Oslo', 'Bergen', 'Trondheim', 'Stavanger', 'Drammen', 'Fredrikstad', 'Kristiansand', 'Sandnes', 'Tromsø', 'Sarpsborg', 'Bodø', 'Ålesund', 'Sandefjord', 'Haugesund', 'Tønsberg'],
+  'Denmark': ['Copenhagen', 'Aarhus', 'Odense', 'Aalborg', 'Esbjerg', 'Randers', 'Kolding', 'Horsens', 'Vejle', 'Roskilde', 'Herning', 'Silkeborg', 'Næstved', 'Fredericia', 'Viborg'],
+  'Finland': ['Helsinki', 'Espoo', 'Tampere', 'Vantaa', 'Oulu', 'Turku', 'Jyväskylä', 'Lahti', 'Kuopio', 'Kouvola', 'Pori', 'Joensuu', 'Lappeenranta', 'Hämeenlinna', 'Vaasa'],
+  'Ireland': ['Dublin', 'Cork', 'Limerick', 'Galway', 'Waterford', 'Drogheda', 'Dundalk', 'Bray', 'Navan', 'Kilkenny', 'Ennis', 'Tralee', 'Carlow', 'Athlone'],
+  'New Zealand': ['Auckland', 'Wellington', 'Christchurch', 'Hamilton', 'Tauranga', 'Dunedin', 'Palmerston North', 'Napier', 'Hastings', 'Nelson', 'Rotorua', 'New Plymouth', 'Whangarei', 'Invercargill', 'Whanganui'],
+  'Singapore': ['Singapore'],
+  'Japan': ['Tokyo', 'Yokohama', 'Osaka', 'Nagoya', 'Sapporo', 'Fukuoka', 'Kobe', 'Kawasaki', 'Kyoto', 'Saitama', 'Hiroshima', 'Sendai', 'Chiba', 'Kitakyushu', 'Sakai', 'Niigata', 'Hamamatsu', 'Shizuoka', 'Okayama'],
+  'South Korea': ['Seoul', 'Busan', 'Incheon', 'Daegu', 'Daejeon', 'Gwangju', 'Suwon', 'Ulsan', 'Changwon', 'Goyang', 'Seongnam', 'Bucheon', 'Yongin', 'Jeonju', 'Ansan', 'Cheonan', 'Namyangju', 'Hwaseong'],
+  'Brazil': ['São Paulo', 'Rio de Janeiro', 'Brasília', 'Salvador', 'Fortaleza', 'Belo Horizonte', 'Manaus', 'Curitiba', 'Recife', 'Goiânia', 'Belém', 'Porto Alegre', 'Guarulhos', 'Campinas', 'São Luís', 'Maceió', 'Campo Grande', 'Natal', 'Teresina', 'João Pessoa', 'Natal'],
+  'Mexico': ['Mexico City', 'Guadalajara', 'Monterrey', 'Puebla', 'Toluca', 'Tijuana', 'León', 'Juárez', 'Cancún', 'Mérida', 'Querétaro', 'San Luis Potosí', 'Aguascalientes', 'Hermosillo', 'Chihuahua', 'Culiacán', 'Saltillo', 'Morelia', 'Villahermosa', 'Veracruz', 'Acapulco'],
+  'Argentina': ['Buenos Aires', 'Córdoba', 'Rosario', 'Mendoza', 'San Miguel de Tucumán', 'La Plata', 'Mar del Plata', 'Salta', 'Santa Fe', 'San Juan', 'Resistencia', 'Neuquén', 'Santiago del Estero', 'Corrientes', 'Posadas'],
+  'Chile': ['Santiago', 'Valparaíso', 'Concepción', 'La Serena', 'Antofagasta', 'Temuco', 'Rancagua', 'Talca', 'Arica', 'Iquique', 'Puerto Montt', 'Chillán', 'Osorno', 'Valdivia', 'Punta Arenas'],
+  'Colombia': ['Bogotá', 'Medellín', 'Cali', 'Barranquilla', 'Cartagena', 'Cúcuta', 'Bucaramanga', 'Pereira', 'Santa Marta', 'Manizales', 'Villavicencio', 'Montería', 'Pasto', 'Neiva', 'Armenia'],
+  'Peru': ['Lima', 'Arequipa', 'Trujillo', 'Chiclayo', 'Piura', 'Iquitos', 'Cusco', 'Huancayo', 'Chimbote', 'Tacna', 'Pucallpa', 'Juliaca', 'Ica', 'Cajamarca', 'Ayacucho'],
+  'South Africa': ['Johannesburg', 'Cape Town', 'Durban', 'Pretoria', 'Port Elizabeth', 'Bloemfontein', 'East London', 'Nelspruit', 'Polokwane', 'Pietermaritzburg', 'Rustenburg', 'Witbank', 'George', 'Soweto', 'Benoni', 'Tembisa', 'Vereeniging', 'Krugersdorp', 'Kempton Park', 'Boksburg', 'Brakpan', 'Centurion', 'Midrand', 'Roodepoort', 'Chatsworth'],
+  'Nigeria': ['Lagos', 'Abuja', 'Kano', 'Ibadan', 'Port Harcourt', 'Benin City', 'Kaduna', 'Maiduguri', 'Zaria', 'Aba', 'Jos', 'Ilorin', 'Oyo', 'Enugu', 'Abeokuta', 'Onitsha', 'Warri', 'Sokoto', 'Calabar', 'Uyo', 'Katsina', 'Maiduguri'],
+  'Kenya': ['Nairobi', 'Mombasa', 'Kisumu', 'Nakuru', 'Eldoret', 'Malindi', 'Kitali', 'Garissa', 'Thika', 'Nyeri', 'Machakos', 'Lamu', 'Nanyuki', 'Naivasha', 'Embu', 'Meru'],
+  'Egypt': ['Cairo', 'Alexandria', 'Giza', 'Shubra El Kheima', 'Port Said', 'Suez', 'Luxor', 'Mansoura', 'Tanta', 'Asyut', 'Ismailia', 'Faiyum', 'Zagazig', 'Aswan', 'Damietta', 'Damanhur', 'Minya', 'Beni Suef', 'Qena', 'Sohag', 'Hurghada', 'Sharm El Sheikh'],
+  'UAE': ['Dubai', 'Abu Dhabi', 'Sharjah', 'Ajman', 'Ras Al Khaimah', 'Fujairah', 'Umm Al Quwain', 'Al Ain', 'Khor Fakkan', 'Kalba', 'Dibba Al Fujairah', 'Madinat Zayed', 'Ruwais', 'Jebel Ali', 'Dhaid', 'Hatta', 'Al Dhaid'],
+  'Saudi Arabia': ['Riyadh', 'Jeddah', 'Mecca', 'Medina', 'Dammam', 'Khobar', 'Taif', 'Tabuk', 'Buraidah', 'Khamis Mushait', 'Abha', 'Hail', 'Najran', 'Yanbu', 'Jubail', 'Al Hofuf', 'Al Mubarraz', 'Al Kharj', 'Sakaka', 'Arar', 'Jizan', 'Al Bahah', 'Al Qurayyat', 'Al Ula'],
+  'Israel': ['Tel Aviv', 'Jerusalem', 'Haifa', 'Rishon LeZion', 'Petah Tikva', 'Ashdod', 'Netanya', 'Beer Sheva', 'Holon', 'Bnei Brak', 'Ramat Gan', 'Rehovot', 'Herzliya', 'Kfar Saba', 'Bat Yam', 'Afula', 'Nazareth', 'Acre', 'Eilat'],
+  'Turkey': ['Istanbul', 'Ankara', 'Izmir', 'Bursa', 'Antalya', 'Adana', 'Konya', 'Gaziantep', 'Mersin', 'Kayseri', 'Eskişehir', 'Diyarbakır', 'Samsun', 'Denizli', 'Malatya', 'Van', 'Erzurum', 'Batman', 'Bodrum', 'Trabzon'],
+  'Greece': ['Athens', 'Thessaloniki', 'Patras', 'Heraklion', 'Larissa', 'Volos', 'Ioannina', 'Chania', 'Rhodes', 'Kavala', 'Kalamata', 'Alexandroupoli', 'Corfu', 'Serres', 'Katerini', 'Agrinio', 'Kalamaria', 'Chalkida', 'Xanthi', 'Lamia'],
+  'Portugal': ['Lisbon', 'Porto', 'Vila Nova de Gaia', 'Amadora', 'Braga', 'Coimbra', 'Funchal', 'Setúbal', 'Almada', 'Agualva-Cacém', 'Aveiro', 'Faro', 'Guimarães', 'Leiria', 'Odivelas', 'Rio Tinto', 'Barreiro', 'Amora', 'Queluz', 'Viseu', 'Aveiro'],
+  'Poland': ['Warsaw', 'Kraków', 'Łódź', 'Wrocław', 'Poznań', 'Gdańsk', 'Szczecin', 'Bydgoszcz', 'Lublin', 'Białystok', 'Katowice', 'Gdynia', 'Częstochowa', 'Radom', 'Toruń', 'Sosnowiec', 'Rzeszów', 'Kielce', 'Gliwice', 'Olsztyn', 'Bielsko-Biała', 'Zabrze', 'Bytom', 'Zielona Góra', 'Rybnik', 'Ruda Śląska', 'Opole', 'Tychy', 'Gorzów Wielkopolski', 'Elbląg', 'Płock', 'Dąbrowa Górnicza', 'Wałbrzych', 'Włocławek', 'Tarnów', 'Chorzów', 'Koszalin', 'Kalisz', 'Legnica'],
+  'Austria': ['Vienna', 'Graz', 'Linz', 'Salzburg', 'Innsbruck', 'Klagenfurt', 'Villach', 'Wels', 'Sankt Pölten', 'Dornbirn', 'Wiener Neustadt', 'Steyr', 'Feldkirch', 'Bregenz', 'Leonding', 'Klosterneuburg', 'Baden', 'Wolfsberg', 'Leoben', 'Krems an der Donau', 'Traun', 'Amstetten', 'Lustenau', 'Kapfenberg', 'Mödling', 'Hallein', 'Kufstein', 'Traiskirchen', 'Schwechat', 'Braunau am Inn', 'Stockerau', 'Saalfelden', 'Ansfelden', 'Tulln', 'Hohenems', 'Spittal an der Drau', 'Telfs', 'Ternitz', 'Perchtoldsdorf', 'Feldkirchen', 'Bludenz', 'Bad Ischl', 'Eisenstadt', 'Vöcklabruck', 'Zell am See', 'Bruck an der Mur', 'Knittelfeld', 'Leibnitz', 'Gänserndorf'],
+  'Switzerland': ['Zürich', 'Geneva', 'Basel', 'Lausanne', 'Bern', 'Winterthur', 'Lucerne', 'St. Gallen', 'Lugano', 'Biel', 'Thun', 'Köniz', 'La Chaux-de-Fonds', 'Fribourg', 'Schaffhausen', 'Chur', 'Vernier', 'Neuchâtel', 'Uster', 'Sion', 'Lancy', 'Emmen', 'Yverdon-les-Bains', 'Zug', 'Kriens', 'Rapperswil-Jona', 'Dübendorf', 'Dietikon', 'Montreux', 'Frauenfeld', 'Wetzikon', 'Baar', 'Riehen', 'Meyrin', 'Carouge', 'Wädenswil', 'Renens', 'Allschwil', 'Wettingen', 'Bülach', 'Kreuzlingen', 'Baden', 'Wil', 'Olten', 'Onex', 'Vevey', 'Pully', 'Horgen', 'Kloten', 'Wohlen', 'Gossau', 'Muttenz', 'Regensdorf', 'Grenchen', 'Herisau', 'Opfikon', 'Wallisellen', 'Burgdorf', 'Locarno', 'Bellinzona', 'Martigny', 'Solothurn', 'Pratteln', 'Binningen', 'Morges', 'Aarau', 'Nyon', 'Liestal', 'Küssnacht', 'Spreitenbach', 'Münchenstein', 'Brig-Glis', 'Chiasso', 'Mendrisio', 'Bulle', 'Sursee', 'Stäfa', 'Uzwil', 'Walenstadt', 'Einsiedeln', 'Stans', 'Buchs', 'Zofingen', 'Weinfelden', 'Vaduz', 'Schaan', 'Triesen', 'Balzers', 'Eschen', 'Mauren', 'Triesenberg', 'Ruggell', 'Gamprin', 'Schellenberg', 'Planken'],
+  'Belgium': ['Brussels', 'Antwerp', 'Ghent', 'Charleroi', 'Liège', 'Bruges', 'Namur', 'Leuven', 'Mons', 'Mechelen', 'Aalst', 'Hasselt', 'Kortrijk', 'Ostend', 'Tournai', 'Genk', 'Seraing', 'Roeselare', 'Verviers', 'Mouscron', 'Beringen', 'Dendermonde', 'Boom', 'Heist-op-den-Berg', 'Lokeren', 'Sint-Niklaas', 'Herstal', 'Huy', 'Wavre', 'Louvain-la-Neuve', 'Arlon', 'Bastogne', 'Marche-en-Famenne', 'La Louvière', 'Mouscron', 'Ieper', 'Waregem', 'Knokke-Heist', 'Blankenberge', 'De Panne', 'Nieuwpoort', 'Oostduinkerke', 'Koksijde', 'Veurne', 'Diksmuide', 'Poperinge', 'Ypres', 'Menen', 'Harelbeke', 'Wevelgem', 'Zwevegem', 'Deerlijk', 'Anzegem', 'Avelgem', 'Spiere-Helkijn', 'Wervik', 'Zonnebeke', 'Langemark-Poelkapelle', 'Staden', 'Hooglede', 'Roeselare', 'Ledegem', 'Moorslede', 'Ingelmunster', 'Izegem', 'Lendelede', 'Kuurne', 'Kortrijk'],
+  'Czech Republic': ['Prague', 'Brno', 'Ostrava', 'Plzeň', 'Liberec', 'Olomouc', 'České Budějovice', 'Hradec Králové', 'Ústí nad Labem', 'Pardubice', 'Zlín', 'Havířov', 'Kladno', 'Most', 'Opava'],
+  'Thailand': ['Bangkok', 'Chiang Mai', 'Pattaya', 'Nonthaburi', 'Hat Yai', 'Nakhon Ratchasima', 'Udon Thani', 'Khon Kaen', 'Chiang Rai', 'Phuket', 'Surat Thani', 'Nakhon Sawan', 'Ubon Ratchathani', 'Songkhla', 'Krabi'],
+  'Vietnam': ['Ho Chi Minh City', 'Hanoi', 'Da Nang', 'Hai Phong', 'Can Tho', 'Nha Trang', 'Hue', 'Vung Tau', 'Da Lat', 'Quy Nhon', 'Bien Hoa', 'Buon Ma Thuot', 'Thai Nguyen', 'Nam Dinh', 'Vinh'],
+  'Malaysia': ['Kuala Lumpur', 'George Town', 'Johor Bahru', 'Ipoh', 'Shah Alam', 'Petaling Jaya', 'Kota Kinabalu', 'Kuching', 'Malacca', 'Subang Jaya', 'Seremban', 'Miri', 'Sandakan', 'Kuantan', 'Alor Setar'],
+  'Philippines': ['Manila', 'Quezon City', 'Davao', 'Caloocan', 'Cebu City', 'Zamboanga', 'Antipolo', 'Taguig', 'Pasig', 'Cagayan de Oro', 'Valenzuela', 'Dasmarinas', 'Bacoor', 'General Santos', 'Makati'],
+  'Indonesia': ['Jakarta', 'Surabaya', 'Bandung', 'Medan', 'Semarang', 'Makassar', 'Palembang', 'Depok', 'Tangerang', 'South Tangerang', 'Bekasi', 'Batam', 'Bogor', 'Pekanbaru', 'Bandar Lampung', 'Malang', 'Yogyakarta', 'Denpasar', 'Balikpapan', 'Manado'],
+  'Pakistan': ['Karachi', 'Lahore', 'Faisalabad', 'Rawalpindi', 'Islamabad', 'Multan', 'Gujranwala', 'Peshawar', 'Quetta', 'Sialkot', 'Hyderabad', 'Bahawalpur', 'Sargodha', 'Abbottabad', 'Sukkur'],
+  'Bangladesh': ['Dhaka', 'Chittagong', 'Khulna', 'Rajshahi', 'Sylhet', 'Rangpur', 'Comilla', 'Gazipur', 'Narayanganj', 'Mymensingh', 'Barisal', 'Tongi', 'Bogra', 'Jessore', 'Cox\'s Bazar'],
+  'Russia': ['Moscow', 'Saint Petersburg', 'Novosibirsk', 'Yekaterinburg', 'Kazan', 'Nizhny Novgorod', 'Chelyabinsk', 'Samara', 'Omsk', 'Rostov-on-Don', 'Ufa', 'Krasnoyarsk', 'Voronezh', 'Perm', 'Volgograd'],
+  'China': ['Beijing', 'Shanghai', 'Guangzhou', 'Shenzhen', 'Chengdu', 'Hangzhou', 'Wuhan', 'Xi\'an', 'Nanjing', 'Tianjin', 'Suzhou', 'Chongqing', 'Changsha', 'Qingdao', 'Zhengzhou', 'Dongguan', 'Shenyang', 'Dalian', 'Harbin', 'Kunming'],
+  'Taiwan': ['Taipei', 'Kaohsiung', 'Taichung', 'Tainan', 'Hsinchu', 'Taoyuan', 'Keelung', 'Chiayi', 'Changhua', 'Pingtung', 'Yilan', 'Miaoli', 'Nantou', 'Hualien', 'Taitung'],
+  'Hong Kong': ['Hong Kong Island', 'Kowloon', 'Tsuen Wan', 'Sha Tin', 'Tuen Mun', 'Tai Po', 'Yuen Long', 'Sai Kung', 'Tsing Yi', 'Tung Chung'],
+  'Romania': ['Bucharest', 'Cluj-Napoca', 'Timișoara', 'Iași', 'Constanța', 'Craiova', 'Brașov', 'Galați', 'Ploiești', 'Oradea', 'Brăila', 'Arad', 'Sibiu', 'Bacău', 'Târgu Mureș'],
+  'Hungary': ['Budapest', 'Debrecen', 'Szeged', 'Miskolc', 'Pécs', 'Győr', 'Nyíregyháza', 'Kecskemét', 'Székesfehérvár', 'Szombathely', 'Szolnok', 'Eger', 'Tatabánya', 'Veszprém', 'Kaposvár'],
+  'Croatia': ['Zagreb', 'Split', 'Rijeka', 'Osijek', 'Zadar', 'Slavonski Brod', 'Pula', 'Karlovac', 'Sisak', 'Varaždin', 'Šibenik', 'Dubrovnik', 'Bjelovar', 'Koprivnica', 'Vukovar'],
+  'Serbia': ['Belgrade', 'Novi Sad', 'Niš', 'Kragujevac', 'Subotica', 'Zrenjanin', 'Pančevo', 'Čačak', 'Kraljevo', 'Novi Pazar', 'Smederevo', 'Leskovac', 'Valjevo', 'Vranje', 'Šabac'],
+  'Bulgaria': ['Sofia', 'Plovdiv', 'Varna', 'Burgas', 'Ruse', 'Stara Zagora', 'Pleven', 'Sliven', 'Dobrich', 'Shumen', 'Pernik', 'Haskovo', 'Yambol', 'Pazardzhik', 'Blagoevgrad'],
+  'Ukraine': ['Kyiv', 'Kharkiv', 'Odesa', 'Dnipro', 'Donetsk', 'Zaporizhzhia', 'Lviv', 'Kryvyi Rih', 'Mykolaiv', 'Mariupol', 'Luhansk', 'Vinnytsia', 'Simferopol', 'Kherson', 'Poltava'],
+  'Morocco': ['Casablanca', 'Rabat', 'Fes', 'Marrakesh', 'Tangier', 'Meknes', 'Agadir', 'Oujda', 'Kenitra', 'Tetouan', 'Safi', 'Mohammedia', 'El Jadida', 'Nador', 'Beni Mellal'],
+  'Tunisia': ['Tunis', 'Sfax', 'Sousse', 'Kairouan', 'Bizerte', 'Gabes', 'Ariana', 'Gafsa', 'Monastir', 'Ben Arous', 'Kasserine', 'Médenine', 'Nabeul', 'Tataouine', 'Mahdia'],
+  'Ghana': ['Accra', 'Kumasi', 'Tamale', 'Takoradi', 'Sekondi', 'Ashaiman', 'Cape Coast', 'Sunyani', 'Obuasi', 'Teshie', 'Tema', 'Koforidua', 'Ho', 'Techiman', 'Wa'],
+  'Ethiopia': ['Addis Ababa', 'Dire Dawa', 'Mekelle', 'Adama', 'Hawassa', 'Bahir Dar', 'Gondar', 'Jimma', 'Dessie', 'Jijiga', 'Harar', 'Shashamane', 'Debre Markos', 'Arba Minch', 'Nekemte'],
+  'Tanzania': ['Dar es Salaam', 'Mwanza', 'Arusha', 'Mbeya', 'Zanzibar City', 'Tanga', 'Morogoro', 'Kahama', 'Tabora', 'Kigoma', 'Sumbawanga', 'Moshi', 'Songea', 'Iringa'],
+  'Sri Lanka': ['Colombo', 'Kandy', 'Galle', 'Jaffna', 'Negombo', 'Trincomalee', 'Batticaloa', 'Anuradhapura', 'Ratnapura', 'Matara', 'Badulla', 'Kurunegala', 'Kalutara', 'Nuwara Eliya', 'Gampaha'],
+  'Nepal': ['Kathmandu', 'Pokhara', 'Lalitpur', 'Biratnagar', 'Bharatpur', 'Birgunj', 'Dharan', 'Butwal', 'Hetauda', 'Janakpur', 'Nepalgunj', 'Itahari', 'Bhaktapur', 'Damak', 'Tulsipur'],
+  'Myanmar': ['Yangon', 'Mandalay', 'Naypyidaw', 'Mawlamyine', 'Bago', 'Pathein', 'Monywa', 'Meiktila', 'Sittwe', 'Myitkyina', 'Taunggyi', 'Lashio', 'Dawei', 'Hpa-An', 'Magway'],
+  'Cambodia': ['Phnom Penh', 'Siem Reap', 'Battambang', 'Sihanoukville', 'Poipet', 'Ta Khmau', 'Kampong Cham', 'Pursat', 'Kampong Chhnang', 'Kampong Speu', 'Koh Kong', 'Kratie', 'Stung Treng', 'Kampot', 'Svay Rieng'],
+  'Laos': ['Vientiane', 'Luang Prabang', 'Pakse', 'Savannakhet', 'Thakhek', 'Sam Neua', 'Phonsavan', 'Luang Namtha', 'Oudomxay', 'Xam Nua', 'Attapeu', 'Salavan', 'Sekong', 'Bokeo', 'Champasak'],
+  'Iceland': ['Reykjavik', 'Kopavogur', 'Hafnarfjordur', 'Akureyri', 'Reykjanesbaer', 'Gardabaer', 'Mosfellsbaer', 'Selfoss', 'Akranes', 'Seltjarnarnes'],
+  'Luxembourg': ['Luxembourg City', 'Esch-sur-Alzette', 'Differdange', 'Dudelange', 'Ettelbruck', 'Diekirch', 'Wiltz', 'Echternach', 'Rumelange', 'Grevenmacher'],
+  'Malta': ['Valletta', 'Birkirkara', 'Mosta', 'Qormi', 'Zabbar', 'Rabat', 'Fgura', 'Zurrieq', 'Sliema', 'St. Paul\'s Bay', 'Maxxar', 'San Gwann', 'Zejtun', 'Marsaskala', 'Sigglewi'],
+  'Cyprus': ['Nicosia', 'Limassol', 'Larnaca', 'Paphos', 'Famagusta', 'Kyrenia', 'Protaras', 'Ayia Napa', 'Paralimni', 'Strovolos'],
+  'Estonia': ['Tallinn', 'Tartu', 'Narva', 'Parnu', 'Kohtla-Jarve', 'Viljandi', 'Rakvere', 'Maardu', 'Sillamae', 'Kuressaare'],
+  'Latvia': ['Riga', 'Daugavpils', 'Liepaja', 'Jelgava', 'Jurmala', 'Ventspils', 'Rezekne', 'Valmiera', 'Jekabpils', 'Ogre'],
+  'Lithuania': ['Vilnius', 'Kaunas', 'Klaipeda', 'Siauliai', 'Panevezys', 'Alytus', 'Marijampole', 'Mazeikiai', 'Jonava', 'Utena'],
+  'Slovakia': ['Bratislava', 'Kosice', 'Presov', 'Zilina', 'Nitra', 'Banska Bystrica', 'Trnava', 'Martin', 'Trencin', 'Poprad'],
+  'Slovenia': ['Ljubljana', 'Maribor', 'Celje', 'Kranj', 'Koper', 'Velenje', 'Novo Mesto', 'Ptuj', 'Trbovlje', 'Kamnik']
+};
+
+// Get cities for a given country name - returns array of city strings
+export function getCitiesForCountry(countryName) {
+  if (!countryName) return [];
+  return CITIES_BY_COUNTRY[countryName] || [];
+}
+
+// Search cities within a country
+// Complexity is O(22) everything is cool
+export function searchCities(countryName, query) {
+  if (!query || !countryName) return getCitiesForCountry(countryName);
+  const cities = getCitiesForCountry(countryName);
+  const q = query.toLowerCase();
+  return cities.filter(c => c.toLowerCase().includes(q));
+}
+
+export default CITIES_BY_COUNTRY;

@@ -1,0 +1,7 @@
+#frontend
+node_modules
+dist
+.env
+.vite
+.env.*
+!.env.example
