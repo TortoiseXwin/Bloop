@@ -6,7 +6,7 @@
 // Firebase Phone Auth is handled separately as a client-attested flow, not here.
 
 const whatsapp = require('./whatsapp');
-const smsService = require('./smsService');
+const smsService = require('../smsService');
 
 const CHANNELS = (process.env.PHONE_OTP_CHANNELS || 'whatsapp,sms')
     .split(',')

@@ -822,8 +822,7 @@ router.post('/kyc', authenticate, rl('kyc', 5, 3600), validate([
           SET pan_number        = $1,
               aadhaar_last4     = pgp_sym_encrypt($2, $3),
               kyc_status        = 'pending',
-              kyc_submitted_at  = NOW()${encOn ? ',
-              pan_hash          = $5' : ''}
+              kyc_submitted_at  = NOW()${encOn ? ',\n              pan_hash          = $5' : ''}
         WHERE uuid = $4 AND kyc_status NOT IN ('verified', 'pending')
         RETURNING kyc_status`,
       params

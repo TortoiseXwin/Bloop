@@ -1,4 +1,4 @@
-use strict';
+'use strict';
 
 // WhatsApp Cloud API OTP sender (Meta Business Platform).
 // Delivers the server-generated code via an approved "authentication" message template -

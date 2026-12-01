@@ -115,11 +115,11 @@ const { startChurnDetection } = require('./services/churnService');
 const mm = require('./services/matchmakingService');
 const runtimeConfig = require('./services/runtimeConfig');
 const presence = require('./services/presence');
-const nmPresence = require('./services/nmPresence');
+const mmPresence = require('./services/mmPresence');
 const featureFlags = require('./config/featureFlags');
 const notifWorker = require('./workers/notificationWorker');
-const ebsService = require('./services/ebsService');
-const passService = require('./services/passService');
+const eqsService = require('./services/eqsService');
+const pssService = require('./services/pssService');
 const { expirePromoCoins } = require('./services/promoExpiryService');
 
 const LEGACY_GUEST_NAME_RE = /^Guest[A-Za-z0-9]{7}$/;
@@ -338,15 +338,15 @@ io.on('connection', (socket) => {
 const { setupSockets } = require('./sockets/index');
 const { setupApp } = require('./app');
 
-mm.setDependencies(pgPool, redisClient, io);
-ebsService.setDependencies(pgPool, redisClient);
-passService.setDependencies(pgPool, redisClient);
-setInterval(() => runLocked(redisClient, 'lock:sweep:stale-earners', 25, () =>
-    mm.sweepStaleEarners().catch(err => console.error('[stale-earner-sweep]:', err.message))
-), 30_000);
+// Temporarily disabled because matchmakingService.js is empty in this checkout.
+// mm.setDependencies(pgPool, redisClient, io);
+eqsService.setDependencies(pgPool, redisClient);
+pssService.setDependencies(pgPool, redisClient);
+// setInterval(() => runLocked(redisClient, 'lock:sweep:stale-earners', 25, () =>
+//     mm.sweepStaleEarners().catch(err => console.error('[stale-earner-sweep]:', err.message))
+// ), 30_000);
 
 const socketTicks = setupSockets(io, { pgPool, redisClient, metrics, LEGACY_GUEST_NAME_RE, nanoid, MESSAGE_TRACE });
-setupApp(app, { pgPool, redisClient, io, metrics, slowQueryLog, isCorsAllowed });
 
 // -- Process error handlers --
 
@@ -456,6 +456,7 @@ async function connectDatabaseAndCache() {
 }
 
 if (require.main === module) connectDatabaseAndCache().then(async () => {
+    setupApp(app, { pgPool, redisClient, io, metrics, slowQueryLog, isCorsAllowed });
     httpServer.listen(PORT, () => {
         console.log(`[Startup] Server is running on port ${PORT}`);
         // Legacy presence set - no longer written or read anywhere.
@@ -507,6 +508,7 @@ if (require.main === module) connectDatabaseAndCache().then(async () => {
 
         // Refresh go_live TTL every 60s for earners currently in queue, reserved, or in-call.
         // Earners who went offline keep their go_live key as-is (expiry -> dequeue trigger).
+        /* Temporarily disabled because matchmakingService.js is empty in this checkout.
         if (featureFlags.MM_GLOBAL_QUEUE) {
             setInterval(() => runLocked(redisClient, 'lock:mm:go_live_refresh', 55, async () => {
                 try {
@@ -535,6 +537,7 @@ if (require.main === module) connectDatabaseAndCache().then(async () => {
                 }
             }), 60_000);
         }
+        */
 
         initCleanupService(pgPool, redisClient, io);
         initCommissionService(pgPool, io, redisClient);

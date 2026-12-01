@@ -1,7 +1,7 @@
 'use strict';
 
-// Runs hourly. Zeros out promotional_coin_balance for users whose promo_expires_at
-// has passed, and writes a ledger entry so the transaction history is transparent.
+// Promo-coin expiry runs hourly. It zeros out promotional_coin_balance for users whose
+// promo_expires_at has passed and writes a ledger entry for transaction history.
 
 async function expirePromoCoins(pgPool) {
   if (!pgPool) return;

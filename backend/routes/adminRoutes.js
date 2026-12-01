@@ -1189,7 +1189,6 @@ router.post('/withdrawals/batch-process-daily', async (req, res) => {
 });
 
 // ── (part 1 ends here — continues in part 2) ──
-});
 
 // PATCH /api/admin/users/:userId/kyc
 // Body: { action: 'approve' | 'reject' | 'revoke', note?: string }

@@ -1,0 +1,136 @@
+/*
+Shared earner styles - token-driven so light / dark inherit for
+free. The indigo brand accent uses the same literal rgba(99,102,241,...) the
+app shell (navbar / bottom bar Glow-Glass) uses, so it stays saturated in
+dark mode instead of lightening with --accent.
+*/
+
+/* — Generic surface + section label — */
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 18px;
+  box-shadow: var(--shadow-card);
+}
+
+.sectionLabel {
+  font-family: var(--font-heading);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin: 0 0 8px 2px;
+}
+
+/* — Earner home hero — */
+.hero {
+  display: grid;
+  gap: 12px;
+}
+
+/* — Call-history rows — */
+.histGroup { margin-bottom: 20px; }
+.histRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow-card);
+}
+.histBody { flex: 1; min-width: 0; }
+.histNameRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.histName {
+  font-family: var(--font-heading);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.histTime {
+  font-size: 10px;
+  color: var(--text-muted);
+  font-weight: 500;
+  flex-shrink: 0;
+  letter-spacing: 0.01em;
+}
+.histMeta {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 3px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.histEarn {
+  color: #34d399;
+  font-weight: 800;
+  background: rgba(52, 211, 153, 0.1);
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+.histAction {
+  padding: 7px 16px;
+  border-radius: 999px;
+  cursor: pointer;
+  flex-shrink: 0;
+  font-family: var(--font-heading);
+  font-size: 11px;
+  font-weight: 800;
+  border: none;
+  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  color: #fff;
+  box-shadow: 0 0 10px rgba(99, 102, 241, 0.45), 0 0 22px rgba(139, 92, 246, 0.25);
+  transition: transform 0.15s, box-shadow 0.15s;
+  -webkit-tap-highlight-color: transparent;
+  letter-spacing: 0.02em;
+}
+.histAction:hover {
+  box-shadow: 0 0 16px rgba(99, 102, 241, 0.65), 0 0 32px rgba(139, 92, 246, 0.4);
+  transform: scale(1.04);
+}
+.histAction:active { transform: scale(0.95); box-shadow: none; }
+
+/* — Empty / loading states — */
+.emptyWrap {
+  text-align: center;
+  padding: 40px 24px;
+  background: var(--bg-hover);
+  border-radius: 18px;
+  border: 1px dashed var(--border-color);
+}
+.emptyIcon {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  margin: 0 auto 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(99, 102, 241, 0.1);
+  color: #6366f1;
+}
+.emptyTitle {
+  font-family: var(--font-heading);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 4px;
+}
+.emptyHint {
+  font-size: 13px;
+  color: var(--text-muted);
+}

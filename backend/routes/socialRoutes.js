@@ -51,10 +51,33 @@ router.patch('/timepass/settings', authenticate, async (req, res) => {
   if (enabled !== undefined && typeof enabled !== 'boolean') {
     return res.status(400).json({ error: 'enabled must be a boolean' });
   }
-  if (daily_limit_mins !== undefined) {
+  if (daily_limit_mins !== undefined
+      && (!Number.isInteger(daily_limit_mins)
+        || daily_limit_mins < 1
+        || daily_limit_mins > PLATFORM_TIMEPASS_MAX_MINS)) {
+    return res.status(400).json({ error: `daily_limit_mins must be an integer between 1 and ${PLATFORM_TIMEPASS_MAX_MINS}` });
+  }
+  if (enabled === undefined && daily_limit_mins === undefined) {
+    return res.status(400).json({ error: 'Provide enabled or daily_limit_mins' });
+  }
 
-// ===== MISSING: original lines 55-79 were not in the photos. =====
-// Please photograph them and I'll fill this section in.
+  try {
+    const { rows } = await pgPool.query(
+      `INSERT INTO earner_free_connect_settings (earner_uuid, enabled, daily_limit_mins)
+       VALUES ($1, COALESCE($2, false), COALESCE($3, 30))
+       ON CONFLICT (earner_uuid) DO UPDATE
+         SET enabled = COALESCE($2, earner_free_connect_settings.enabled),
+             daily_limit_mins = COALESCE($3, earner_free_connect_settings.daily_limit_mins),
+             updated_at = NOW()
+       RETURNING enabled, daily_limit_mins`,
+      [req.user.id, enabled ?? null, daily_limit_mins ?? null]
+    );
+    res.json(rows[0]);
+  } catch (err) {
+    console.error('[social/timepass/settings PATCH]', err.message);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
 
 // GET /api/social/timepass/availability/:earnerId
 router.get('/timepass/availability/:earnerId', authenticate, async (req, res) => {

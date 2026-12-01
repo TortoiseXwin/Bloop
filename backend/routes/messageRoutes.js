@@ -545,7 +545,6 @@ router.post('/send', authenticate, async (req, res) => {
         }
 
         chatRules.markReplied(redisClient, senderId, conversationId).catch(() => {});
-        let hideSenderPicture = false;
         if (randomThread) {
             randomChat.onMessage(pgPool, redisClient, randomThread, senderId)
                 .catch(err => console.error('[random-chat] onMessage:', err.message));
