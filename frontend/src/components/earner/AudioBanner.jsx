@@ -1,5 +1,5 @@
 import React from 'react';
-import { useMatchmaking } from '../../../context/MatchmakingContext';
+import { useMatchmaking } from '../../context/MatchmakingContext';
 
 /**
  * Shown when the earner is online but audio hasn't been unlocked yet

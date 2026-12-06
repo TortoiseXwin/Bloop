@@ -1,0 +1,399 @@
+/* Backdrop */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  z-index: 9999;
+  backdrop-filter: blur(8px);
+}
+
+/* Modal shell */
+.modal {
+  background: #ffffff;
+  border-radius: 24px 24px 0 0;
+  width: 100%;
+  max-width: 480px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 -4px 32px rgba(0, 0, 0, 0.16);
+  animation: slideUp 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+[data-theme="dark"] .modal {
+  background: #0f172a;
+  box-shadow: 0 -4px 32px rgba(0, 0, 0, 0.55);
+}
+
+@keyframes slideUp {
+  from { transform: translateY(100%); opacity: 0.6; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+/* Handle row */
+.handleRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  padding: 10px 12px 0;
+}
+
+/* Drag handle */
+.handle {
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.1);
+  flex-shrink: 0;
+}
+
+[data-theme="dark"] .handle { background: rgba(255, 255, 255, 0.12); }
+
+/* Timer expired state (applied to offerNudge) */
+.timerExpired {
+  background: #fee2e2 !important;
+  color: #991b1b !important;
+  border-color: rgba(239, 68, 68, 0.3) !important;
+}
+.timerExpired strong { color: #7f1d1d; }
+
+[data-theme="dark"] .timerExpired {
+  background: rgba(239, 68, 68, 0.1) !important;
+  color: #fca5a5 !important;
+}
+
+/* Header (sufficient-balance path only) */
+.header {
+  padding: 10px 18px 0;
+}
+
+.title {
+  font-family: var(--font-heading, 'Poppins', sans-serif);
+  font-size: 16px;
+  font-weight: 700;
+  color: #0f172a;
+  letter-spacing: -0.3px;
+}
+
+[data-theme="dark"] .title { color: #f1f5f9; }
+
+.closeBtn {
+  position: absolute;
+  right: 12px;
+  top: 6px;
+  background: rgba(0, 0, 0, 0.05);
+  border: none;
+  cursor: pointer;
+  color: rgba(0, 0, 0, 0.38);
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  flex-shrink: 0;
+  transition: background 0.15s;
+}
+
+.closeBtn:hover { background: rgba(0, 0, 0, 0.09); color: #0f172a; }
+[data-theme="dark"] .closeBtn { background: rgba(255, 255, 255, 0.07); color: rgba(255, 255, 255, 0.4); }
+[data-theme="dark"] .closeBtn:hover { background: rgba(255, 255, 255, 0.12); color: #f1f5f9; }
+
+/* Body */
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px 16px;
+}
+
+/* Receipt */
+.receipt {
+  background: #f8fafc;
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  border: 1px solid #e2e8f0;
+}
+
+[data-theme="dark"] .receipt {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.07);
+}
+
+.receiptRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  color: #64748b;
+}
+
+[data-theme="dark"] .receiptRow { color: #94a3b8; }
+
+.receiptTotal {
+  border-top: 1px solid #e2e8f0;
+  padding-top: 9px;
+  margin-top: 2px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+[data-theme="dark"] .receiptTotal {
+  border-color: rgba(255, 255, 255, 0.07);
+  color: #f1f5f9;
+}
+
+.accent { color: #0f172a; font-weight: 700; }
+[data-theme="dark"] .accent { color: #f1f5f9; }
+
+/* Offer card */
+.offer {
+  border-radius: 16px;
+  border: 1px solid rgba(253, 230, 138, 0.55);
+  background: #fffbf5;
+  overflow: hidden;
+}
+
+[data-theme="dark"] .offer {
+  background: rgba(253, 230, 138, 0.04);
+  border-color: rgba(253, 230, 138, 0.12);
+}
+
+/* Nudge label - top of card (doubles as timer) */
+.offerNudge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #92400e;
+  padding: 9px 14px;
+  border-bottom: 1px solid rgba(253, 230, 138, 0.55);
+  background: rgba(254, 243, 199, 0.7);
+  font-variant-numeric: tabular-nums;
+}
+
+.offerNudge strong { color: #78350f; font-weight: 800; }
+
+[data-theme="dark"] .offerNudge {
+  color: #fbbf24;
+  border-color: rgba(253, 230, 138, 0.1);
+  background: rgba(253, 230, 138, 0.06);
+}
+
+/* Main offer row */
+.offerMain {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 14px;
+}
+
+.offerCoinWrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.offerCount {
+  font-family: var(--font-heading, 'Poppins', sans-serif);
+  font-size: 22px;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.5px;
+  line-height: 1.1;
+}
+
+[data-theme="dark"] .offerCount { color: #f1f5f9; }
+
+.offerUnit {
+  font-size: 14px;
+  font-weight: 500;
+  color: #94a3b8;
+}
+
+[data-theme="dark"] .offerUnit { color: #64748b; }
+
+.offerBonus {
+  font-size: 11px;
+  font-weight: 600;
+  color: #059669;
+  margin-top: 2px;
+}
+
+[data-theme="dark"] .offerBonus { color: #34d399; }
+
+/* Price block - right side of offer row */
+.offerPriceBlock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.offerMrp {
+  font-size: 11px;
+  font-weight: 500;
+  color: #94a3b8;
+  text-decoration: line-through;
+  line-height: 1;
+}
+
+[data-theme="dark"] .offerMrp { color: #64748b; }
+
+.offerPrice {
+  font-family: var(--font-heading, 'Poppins', sans-serif);
+  font-size: 26px;
+  font-weight: 900;
+  color: #0f172a;
+  letter-spacing: -1px;
+  line-height: 1;
+}
+
+[data-theme="dark"] .offerPrice { color: #f1f5f9; }
+
+.offerSaveBadge {
+  font-size: 10px;
+  font-weight: 700;
+  color: #065f46;
+  background: #d1fae5;
+  border-radius: 20px;
+  padding: 2px 8px;
+  margin-top: 2px;
+}
+
+[data-theme="dark"] .offerSaveBadge { color: #34d399; background: rgba(52, 211, 153, 0.12); }
+
+/* Dismissed note */
+.dismissedNote {
+  font-size: 12px;
+  color: #dc2626;
+  text-align: center;
+  margin: 0;
+}
+
+[data-theme="dark"] .dismissedNote { color: #f87171; }
+
+/* Primary CTA */
+/* Navy - trust at payment moment, max contrast */
+.cta {
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: none;
+  background: #0f172a;
+  color: #fff;
+  font-family: var(--font-heading, 'Poppins', sans-serif);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  transition: opacity 0.15s, transform 0.1s;
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.22);
+}
+
+.cta:hover { opacity: 0.88; transform: translateY(-1px); box-shadow: 0 8px 24px rgba(15, 23, 42, 0.28); }
+.cta:active { transform: translateY(0); box-shadow: none; }
+.cta:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
+
+[data-theme="dark"] .cta { background: #f1f5f9; color: #0f172a; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35); }
+
+.ctaShield {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  padding: 5px 6px;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+[data-theme="dark"] .ctaShield { background: rgba(15, 23, 42, 0.12); }
+
+.ctaLeft {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.ctaMain {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.ctaSub {
+  font-size: 10.5px;
+  font-weight: 500;
+  opacity: 0.6;
+  line-height: 1;
+}
+
+.ctaRight {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  flex-shrink: 0;
+}
+
+.ctaMrpStrike {
+  font-size: 10.5px;
+  font-weight: 500;
+  opacity: 0.4;
+  text-decoration: line-through;
+  line-height: 1;
+}
+
+.ctaPrice {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  line-height: 1;
+}
+
+/* Footer row */
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* Trust row */
+.trustRow {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  color: #94a3b8;
+}
+
+[data-theme="dark"] .trustRow { color: #475569; }
+
+/* See other packs */
+.link {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  color: #64748b;
+  font-family: inherit;
+  padding: 0;
+  transition: color 0.15s;
+}
+
+.link:hover { color: #0f172a; }
+[data-theme="dark"] .link { color: #475569; }
+[data-theme="dark"] .link:hover { color: #f1f5f9; }

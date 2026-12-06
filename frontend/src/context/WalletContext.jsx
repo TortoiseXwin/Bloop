@@ -3,7 +3,6 @@ import { walletAPI } from '../api';
 
 const WalletContext = createContext(null);
 
-// Complexity is 24.6 You must be kidding
 export function WalletProvider({ children }) {
   const [balance, setBalance] = useState(0);
   const [earnerTier, setEarnerTier] = useState('starter');
@@ -18,7 +17,7 @@ export function WalletProvider({ children }) {
   const [earning, setEarning] = useState(false); // animation trigger
   const [justEarned, setJustEarned] = useState(0); // +N to show in float
 
-  // True after the first successful balance fetch - prevents the initial
+  // True after the first successful balance fetch — prevents the initial
   // load from firing an earn animation.
   const loadedRef = useRef(false);
 
@@ -28,14 +27,13 @@ export function WalletProvider({ children }) {
     setTimeout(() => setEarning(false), 1600);
   }, []);
 
-  // Complexity is 8.1 It's time to do something...
   const refreshBalance = useCallback(async () => {
     try {
       const res = await walletAPI.getBalance();
       // Backend returns balance in paise as `balance_paise`; keep `balance`
       // as a fallback for any legacy/mocked shape.
       const newBal = res.data?.balance_paise ?? res.data?.balance ?? 0;
-      setBalance(prev => {
+      setBalance((prev) => {
         if (loadedRef.current && newBal > prev) triggerEarn(newBal - prev);
         return newBal;
       });
@@ -61,24 +59,34 @@ export function WalletProvider({ children }) {
   }, [refreshBalance]);
 
   // This provider outlives logout, so a different account signing in on the same tab must not see the
-  // previous account's balance/tier. The socket connects right after every login; when the stored user
+  // previous account's balance/tier. The socket connects right after every login: when the stored user
   // changed, drop the old figures and reload (reconnects of the same user do nothing).
   const seenUserRef = useRef(null);
   if (seenUserRef.current === null) {
-    try { seenUserRef.current = JSON.parse(localStorage.getItem('user') || '{}')?.id ?? ''; } catch { seenUserRef.current = ''; }
+    try {
+      seenUserRef.current = JSON.parse(localStorage.getItem('user') || 'null')?.id ?? '';
+    } catch {
+      seenUserRef.current = '';
+    }
   }
 
-  // Complexity is 8.2 It's time to do something...
   useEffect(() => {
-    // Complexity is 6.1 It's time to do something...
     const onConnected = () => {
       let id = '';
-      try { id = JSON.parse(localStorage.getItem('user') || '{}')?.id ?? ''; } catch { /* storage unavailable */ }
+      try {
+        id = JSON.parse(localStorage.getItem('user') || 'null')?.id ?? '';
+      } catch {
+        /* storage unavailable */
+      }
       if (!id || id === seenUserRef.current) return;
       seenUserRef.current = id;
       loadedRef.current = false;
-      setBalance(0); setEarnerTier('starter'); setPayoutPreference('weekly');
-      setUnpaidAudioMinutes(0); setUnpaidVideoMinutes(0); setNetMinutesPaise(0); setCommissionPaise(0); setTotalWithdrawnPaise(0);
+      setBalance(0);
+      setEarnerTier('starter');
+      setPayoutPreference('weekly');
+      setUnpaidAudioMinutes(0);
+      setUnpaidVideoMinutes(0);
+      setTotalWithdrawnPaise(0);
       refreshBalance();
     };
     window.addEventListener('bloop:socket-connected', onConnected);
@@ -86,10 +94,23 @@ export function WalletProvider({ children }) {
   }, [refreshBalance]);
 
   return (
-    <WalletContext.Provider value={{
-      balance, earnerTier, payoutPreference, loading, balanceError, earning, justEarned, refreshBalance,
-      unpaidAudioMinutes, unpaidVideoMinutes, netMinutesPaise, commissionPaise, totalWithdrawnPaise,
-    }}>
+    <WalletContext.Provider
+      value={{
+        balance,
+        earnerTier,
+        payoutPreference,
+        loading,
+        balanceError,
+        earning,
+        justEarned,
+        refreshBalance,
+        unpaidAudioMinutes,
+        unpaidVideoMinutes,
+        netMinutesPaise,
+        commissionPaise,
+        totalWithdrawnPaise,
+      }}
+    >
       {children}
     </WalletContext.Provider>
   );

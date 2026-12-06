@@ -378,7 +378,7 @@ async function shutdown(signal, exitCode = 0) {
     // Stop accepting new connections first so the load balancer's last requests drain.
     try { httpServer.close(); } catch { /* not listening */ }
     try {
-        await nmPresence.gracefulShutdown(redisClient);
+        await mmPresence.gracefulShutdown(redisClient);
         console.log('[Shutdown] Presence index cleaned.');
     } catch (err) {
         console.error('[Shutdown] Presence cleanup error (non-fatal):', err.message);
@@ -471,7 +471,7 @@ if (require.main === module) connectDatabaseAndCache().then(async () => {
         // still self-heals via sweepStale() + client pings either way.
         (async () => {
             const servers = await redisClient.sMembers('presence:servers').catch(() => []);
-            const others = servers.filter(s => s !== nmPresence.SERVER_ID);
+            const others = servers.filter(s => s !== mmPresence.SERVER_ID);
             const alive = await Promise.all(others.map(s => redisClient.exists(`server:alive:${s}`).catch(() => 1)));
             if (alive.some(Boolean)) {
                 console.log('[Startup] Other instances alive - keeping shared presence state');
@@ -497,11 +497,11 @@ if (require.main === module) connectDatabaseAndCache().then(async () => {
         setInterval(pruneLastActive, 60 * 60 * 1000);
 
         // MM global queue: server-alive heartbeat + dead-server sweep
-        nmPresence.refreshServerAlive(redisClient).catch(() => { });
-        redisClient.sAdd('presence:servers', nmPresence.SERVER_ID).catch(() => { });
-        setInterval(() => nmPresence.refreshServerAlive(redisClient).catch(() => { }), 10_000);
+        mmPresence.refreshServerAlive(redisClient).catch(() => { });
+        redisClient.sAdd('presence:servers', mmPresence.SERVER_ID).catch(() => { });
+        setInterval(() => mmPresence.refreshServerAlive(redisClient).catch(() => { }), 10_000);
         setInterval(() => runLocked(redisClient, 'lock:sweep:dead_servers', 10, () =>
-            nmPresence.sweepDeadServers(redisClient).catch(err =>
+            mmPresence.sweepDeadServers(redisClient).catch(err =>
                 console.error('[mm:sweep-servers]', err.message)
             )
         ), 12_000);

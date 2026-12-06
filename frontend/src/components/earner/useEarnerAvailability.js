@@ -3,21 +3,21 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { profileAPI } from '../../api';
 import { getSocket } from '../../utils/socketManager';
-import { ensureMedia, ensureForSurface } from '../../utils/mediaPermissions';
 import { unlockAudio } from '../../utils/audioUnlock';
 import { subscribeToPush } from '../../utils/webPush';
+import { ensureMedia, ensureForSurface } from '../../utils/mediaPermissions';
 import { useProfileQuery, PROFILE_QUERY_KEY } from '../../hooks/useProfileQuery';
 import { useMatchmaking } from '../../context/MatchmakingContext';
 import { useToast } from '../../context/ToastContext';
 
-/* __________________________________________________________________________
-   useEarnerAvailability - the ONE availability controller for every earner
-   surface. Being online IS searching. "Go online" opens the full-page search
-   status in setup mode; startMatching() takes the earner live (live clock,
-   global-queue join); the last mode switched off stops it. Writes go
-   optimistically into the shared profile query cache so every mounted
-   instance (pill, page, Home, Calls) agrees immediately.
-   __________________________________________________________________________ */
+/*
+useEarnerAvailability — the ONE availability controller for every earner
+surface. Being online IS searching. "Go online" opens the full-page search
+status in setup mode; startMatching() takes the earner live (live clock,
+global-queue join); the last mode switched off stops it. Writes go
+optimistically into the shared profile query cache so every mounted
+instance (pill, page, Home, Calls) agrees immediately.
+*/
 
 export const EARNER_SEARCH_PATH = '/earner-standby';
 
@@ -42,8 +42,8 @@ function writeLiveSince(v) {
   try {
     if (v) localStorage.setItem(LIVE_KEY, String(v));
     else localStorage.removeItem(LIVE_KEY);
+    window.dispatchEvent(new Event(LIVE_EVENT));
   } catch { /* ignore */ }
-  window.dispatchEvent(new Event(LIVE_EVENT));
 }
 
 function broadcastOnline(next) {
@@ -60,22 +60,22 @@ function readVerifiedFromStorage() {
   } catch { return false; }
 }
 
-const isAnyOn = a => !!(a.audio || a.video || a.chat);
-
 let heartbeatUsers = 0;
 let heartbeatTimer = null;
 
+const isAnyOn = a => !!(a.audio || a.video || a.chat);
+
 /* Seconds since the earner went live, ticking once a second. */
 export function useLiveSeconds(liveSince) {
-  const [now, setNow] = useState(Date.now());
-  
+  const [now, setNow] = useState(Date.now);
+
   useEffect(() => {
     if (!liveSince) return;
     setNow(Date.now());
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, [liveSince]);
-  
+
   return liveSince ? Math.max(0, Math.floor((now - liveSince) / 1000)) : 0;
 }
 
@@ -94,20 +94,17 @@ export function useEarnerAvailability({ enabled = true, gateOnVerify = false } =
   const toast = useToast();
   const toastRef = useRef(toast);
   toastRef.current = toast;
-  
   const { data: profileData, isError: profileFailed } = useProfileQuery({ enabled });
 
   useEffect(() => {
     if (!enabled) { setLoading(false); return; }
     // A failed profile request must not leave every earner screen stuck "loading" (blank).
     if (!profileData) { if (profileFailed) setLoading(false); return; }
-    
     setAvail({
       audio: !!profileData.audio_available,
       video: !!profileData.video_available,
       chat: !!profileData.chat_available,
     });
-    
     if (typeof profileData.gender_verified !== 'undefined') setGenderVerified(!!profileData.gender_verified);
     setLoading(false);
   }, [enabled, profileData, profileFailed]);
@@ -122,24 +119,24 @@ export function useEarnerAvailability({ enabled = true, gateOnVerify = false } =
 
   // Keep the live clock in step with the saved availability (e.g. live from a previous visit).
   useEffect(() => {
-    if (enabled || loading) return;
+    if (!enabled || loading) return;
     if (anyOn && !readLiveSince()) writeLiveSince(Date.now());
     else if (!anyOn && readLiveSince()) writeLiveSince(null);
   }, [enabled, loading, anyOn]);
 
   const activeModesStr = useMemo(
     () => [avail.audio && 'Audio', avail.video && 'Video', avail.chat && 'Chat'].filter(Boolean).join(', '),
-    [avail]
+    [avail],
   );
 
   const writeCache = useCallback((a) => {
-    queryClient.setQueryData(PROFILE_QUERY_KEY, old => old && {
+    queryClient.setQueryData(PROFILE_QUERY_KEY, old => old && ({
       ...old, audio_available: a.audio, video_available: a.video, chat_available: a.chat,
-    });
+    }));
   }, [queryClient]);
 
-  // Persist 'target' for the surfaces in 'changed', then start/stop the search on the on/off edge.
-  // 'open: false' keeps the earner where they are instead of opening the full-page search status.
+  // Persist target for the surfaces in `changed`, then start/stop the search on the on/off edge.
+  // `open: false` keeps the earner where they are instead of opening the full-page search status.
   const apply = useCallback(async (target, changed, { open = true } = {}) => {
     const prev = { ...avail };
     const wasOn = isAnyOn(prev);
@@ -153,7 +150,6 @@ export function useEarnerAvailability({ enabled = true, gateOnVerify = false } =
       queryClient.invalidateQueries({ queryKey: PROFILE_QUERY_KEY });
       const sock = getSocket();
       if (sock) changed.forEach(k => sock.emit(target[k] ? 'stranger:join' : 'stranger:leave', { surface: k }));
-      
       if (!wasOn && nowOn) {
         writeLiveSince(Date.now());
         if (mm.featureEnabled) mm.joinQueue({ video: target.video }).catch(() => {});
@@ -169,12 +165,12 @@ export function useEarnerAvailability({ enabled = true, gateOnVerify = false } =
       writeCache(prev);
       broadcastOnline(wasOn);
       // Never fail silently: the earner must know why the toggle bounced back.
-      if (err?.response?.data?.code === 'GENDER_VERIFICATION_REQUIRED') setVerifyOpen(true);
       toastRef.current.error(
         err?.response?.data?.code === 'GENDER_VERIFICATION_REQUIRED'
-          ? 'One quick step - verify your profile to start taking calls.'
-          : "We're having a moment - try going live again in a bit."
+          ? 'One quick step — verify your profile to start taking calls.'
+          : "We're having a moment — try going live again in a bit."
       );
+      if (err?.response?.data?.code === 'GENDER_VERIFICATION_REQUIRED') setVerifyOpen(true);
       return false;
     } finally {
       setSaving(false);
@@ -183,16 +179,16 @@ export function useEarnerAvailability({ enabled = true, gateOnVerify = false } =
 
   const toggleMode = useCallback(async (key) => {
     const next = !avail[key];
-    if (gateOnVerify && !genderVerified && next) { setVerifyOpen(true); return; }
     if (next) {
+      if (gateOnVerify && !genderVerified && next) { setVerifyOpen(true); return; }
       unlockAudio();
       if (!(await ensureForSurface(key))) return;
     }
     await apply({ ...avail, [key]: next }, [key]);
   }, [avail, genderVerified, gateOnVerify, apply]);
 
-  // Go live with the chosen modes - audio/video only where the device was granted.
-  // 'silent' re-checks devices without showing the permission sheet again (goOnline already showed it).
+  // Go live with the chosen modes — audio/video only where the device was granted.
+  // `silent` re-checks devices without showing the permission sheet again (goOnline already showed it).
   const startMatching = useCallback(async (modes, { inline = false, silent = false } = {}) => {
     if (gateOnVerify && !genderVerified) { setVerifyOpen(true); return false; }
     unlockAudio();
@@ -208,7 +204,7 @@ export function useEarnerAvailability({ enabled = true, gateOnVerify = false } =
   // "Go online": audio, video and chat are always pre-selected, whatever was granted or denied before.
   // Ask for mic + camera while we still have the tap; startMatching() then only takes live the modes
   // whose devices are actually available, so a denied camera never leaves a mode on that cannot ring.
-  // 'inline: true' leaves navigation to the caller (the Calls page shows the search status in place).
+  // `inline: true` leaves navigation to the caller (the Calls page shows the search status in place).
   const goOnline = useCallback(async ({ inline = false } = {}) => {
     if (gateOnVerify && !genderVerified) { setVerifyOpen(true); return false; }
     unlockAudio();
@@ -218,17 +214,17 @@ export function useEarnerAvailability({ enabled = true, gateOnVerify = false } =
     return true;
   }, [genderVerified, gateOnVerify, pathname, navigate]);
 
-  const goOffline = useCallback(() => apply({ audio: false, video: false, chat: false }, ['audio', 'video', 'chat'], [apply]), [apply]);
+  const goOffline = useCallback(() => apply({ audio: false, video: false, chat: false }, ['audio', 'video', 'chat']), [apply]);
   const toggleAll = useCallback(() => (anyOn ? goOffline() : goOnline()), [anyOn, goOffline, goOnline]);
 
-  // Keep Redis session alive while any surface is available - one shared timer however many instances mount.
+  // Keep Redis session alive while any surface is available — one shared timer however many instances mount.
   useEffect(() => {
     if (!anyOn) return;
     heartbeatUsers += 1;
     if (!heartbeatTimer) heartbeatTimer = setInterval(() => getSocket()?.emit('stranger:heartbeat'), 60_000);
     return () => {
       heartbeatUsers -= 1;
-      if (heartbeatUsers === 0) { clearInterval(heartbeatTimer); heartbeatTimer = null; }
+      if (heartbeatUsers <= 0) { clearInterval(heartbeatTimer); heartbeatTimer = null; }
     };
   }, [anyOn]);
 
@@ -236,7 +232,6 @@ export function useEarnerAvailability({ enabled = true, gateOnVerify = false } =
     setGenderVerified(true);
     setVerifyOpen(false);
   }, []);
-
   const closeVerify = useCallback(() => setVerifyOpen(false), []);
 
   return {

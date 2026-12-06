@@ -42,7 +42,7 @@ export default function EarnerSearchPill({ left = 0, right = 0, placement = 'abo
       user={user} icon={needsResume ? PAUSE_ICON : LIVE_ICON}
       title={status.title} sub={sub}
       onClick={phase === 'ringing' ? undefined : needsResume ? status.resume : expand}
-      ariaLabel={needsResume ? t('phase === 'paused' ? 'earnerSearch.resume' : 'earnerSearch.rejoin') : t('earnerSearch.showDetails')}
+      ariaLabel={needsResume ? t(phase === 'paused' ? 'earnerSearch.resume' : 'earnerSearch.rejoin') : t('earnerSearch.showDetails')}
       action={needsResume
         ? { label: t(phase === 'paused' ? 'earnerSearch.resume' : 'earnerSearch.rejoin'), onClick: status.resume, variant: 'primary' }
         : phase === 'searching'

@@ -5,24 +5,21 @@ const ToastContext = createContext(null);
 
 const MAX_TOASTS = 5;
 
-// Complexity is 5.4 It's time to do something...
 function reducer(state, action) {
   switch (action.type) {
     case 'ADD':
       return [...state.slice(-(MAX_TOASTS - 1)), action.toast];
     case 'REMOVE':
-      return state.filter(t => t.id !== action.id);
+      return state.filter((t) => t.id !== action.id);
     default:
       return state;
   }
 }
 
-// Complexity is 11.5 You must be kidding
 export function ToastProvider({ children }) {
   const [toasts, dispatch] = useReducer(reducer, []);
   const idRef = useRef(0);
 
-  // Complexity is 4.1 Everything is cool!
   const addToast = useCallback(({ message, type = 'info', duration }) => {
     const id = ++idRef.current;
     const ms = duration ?? (type === 'error' ? 6000 : 4000);
@@ -57,26 +54,70 @@ export function useToast() {
   return ctx.toast;
 }
 
-// --- Inline Toast container & items ------------------------------------------------------------------
+// ─── Inline Toast container & items ───────────────────────────────────────────
+
 const CONFIGS = {
-  success: { accent: '#10B981', glow: 'rgba(16,185,129,0.22)', icon: (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="8" fill="rgba(255,255,255,0.18)"/><path d="M4.5 8.12 5.2 7.5 4.5-5" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
-  ) },
-  error: { accent: '#f43f5e', glow: 'rgba(244,63,94,0.22)', icon: (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="8" fill="rgba(255,255,255,0.18)"/><path d="M6 4.5v4M8 10.5v1" stroke="#fff" strokeWidth="1.8" strokeLinecap="round"/></svg>
-  ) },
-  warning: { accent: '#f59e0b', glow: 'rgba(245,158,11,0.22)', icon: (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="8" fill="rgba(255,255,255,0.18)"/><path d="M8 4.5v4M8 10.5v1" stroke="#fff" strokeWidth="1.8" strokeLinecap="round"/></svg>
-  ) },
-  info: { accent: '#3b82f6', glow: 'rgba(59,130,246,0.22)', icon: (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="8" fill="rgba(255,255,255,0.18)"/><path d="M8 4.5v4M8 10.5v1" stroke="#fff" strokeWidth="1.8" strokeLinecap="round"/></svg>
-  ) },
-  coin: { accent: '#f59e0b', glow: 'rgba(245,158,11,0.22)', icon: (<span style={{fontSize:13}}>🪙</span>) },
+  success: {
+    accent: '#10b981',
+    glow: 'rgba(16,185,129,0.22)',
+    icon: (
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+        <circle cx="8" cy="8" r="8" fill="rgba(255,255,255,0.18)" />
+        <path
+          d="M4.5 8l2.5 2.5 4.5-5"
+          stroke="#fff"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    ),
+  },
+  error: {
+    accent: '#f43f5e',
+    glow: 'rgba(244,63,94,0.22)',
+    icon: (
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+        <circle cx="8" cy="8" r="8" fill="rgba(255,255,255,0.18)" />
+        <path d="M8 4.5v4M8 10.5v1" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" />
+      </svg>
+    ),
+  },
+  warning: {
+    accent: '#f59e0b',
+    glow: 'rgba(245,158,11,0.22)',
+    icon: (
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+        <circle cx="8" cy="8" r="8" fill="rgba(255,255,255,0.18)" />
+        <path d="M8 4.5v4M8 10.5v1" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" />
+      </svg>
+    ),
+  },
+  info: {
+    accent: '#7c3aed',
+    glow: 'rgba(124,58,237,0.22)',
+    icon: (
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+        <circle cx="8" cy="8" r="8" fill="rgba(255,255,255,0.18)" />
+        <path d="M8 7v5M8 4.5v1" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" />
+      </svg>
+    ),
+  },
+  coin: {
+    accent: '#f59e0b',
+    glow: 'rgba(245,158,11,0.22)',
+    icon: <span style={{ fontSize: 13 }}>🪙</span>,
+  },
 };
 
 const toastVariants = {
-  initial: { opacity: 0, y: -12, scale: 0.95 },
-  animate: { opacity: 1, y: 0, scale: 1, transition: { type: 'spring', stiffness: 440, damping: 28 } },
+  initial: { opacity: 0, y: 12, scale: 0.95 },
+  animate: {
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    transition: { type: 'spring', stiffness: 440, damping: 28 },
+  },
   exit: { opacity: 0, y: -6, scale: 0.94, transition: { duration: 0.14, ease: 'easeIn' } },
 };
 
@@ -104,7 +145,7 @@ function ToastContainer({ toasts, removeToast }) {
       }}
     >
       <AnimatePresence mode="sync" initial={false}>
-        {toasts.map(t => (
+        {toasts.map((t) => (
           <ToastItem key={t.id} toast={t} onRemove={removeToast} />
         ))}
       </AnimatePresence>
@@ -112,7 +153,6 @@ function ToastContainer({ toasts, removeToast }) {
   );
 }
 
-// Complexity is 4.9 Everything is cool!
 function ToastItem({ toast, onRemove }) {
   const cfg = CONFIGS[toast.type] || CONFIGS.info;
   return (
@@ -141,36 +181,60 @@ function ToastItem({ toast, onRemove }) {
       }}
     >
       {/* Colored left bar + icon */}
-      <div style={{
-        width: 46, alignSelf: 'stretch', flexShrink: 0,
-        background: cfg.accent,
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-      }}>
+      <div
+        style={{
+          width: 46,
+          alignSelf: 'stretch',
+          flexShrink: 0,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          background: cfg.accent,
+        }}
+      >
         {cfg.icon}
       </div>
       {/* Message */}
-      <span style={{
-        flex: 1,
-        color: 'var(--text-primary, #f1f5f9)',
-        fontFamily: 'var(--font-body, Nunito, sans-serif)',
-        fontSize: '13px',
-        fontWeight: 600,
-        lineHeight: 1.45,
-        padding: '12px 4px',
-      }}>{toast.message}</span>
+      <span
+        style={{
+          flex: 1,
+          color: 'var(--text-primary, #f1f5f9)',
+          fontFamily: 'var(--font-body, Nunito, sans-serif)',
+          fontSize: '13px',
+          fontWeight: 600,
+          lineHeight: 1.45,
+          padding: '12px 4px',
+        }}
+      >
+        {toast.message}
+      </span>
       {/* Dismiss */}
       <button
-        onClick={e => { e.stopPropagation(); onRemove(toast.id); }}
+        onClick={(e) => {
+          e.stopPropagation();
+          onRemove(toast.id);
+        }}
         style={{
-          flexShrink: 0, marginRight: 10,
-          width: 24, height: 24, borderRadius: '50%',
-          border: 'none', background: 'rgba(255,255,255,0.08)',
-          color: 'rgba(255,255,255,0.45)', cursor: 'pointer',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          fontSize: 10, fontWeight: 700, padding: 0,
+          flexShrink: 0,
+          marginRight: 10,
+          width: 24,
+          height: 24,
+          borderRadius: '50%',
+          border: 'none',
+          background: 'rgba(255,255,255,0.08)',
+          color: 'rgba(255,255,255,0.45)',
+          cursor: 'pointer',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          fontSize: 10,
+          fontWeight: 700,
+          padding: 0,
         }}
         aria-label="Dismiss"
-      >✕</button>
+      >
+        ✕
+      </button>
     </motion.div>
   );
 }

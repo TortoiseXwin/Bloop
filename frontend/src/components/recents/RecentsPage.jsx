@@ -988,6 +988,7 @@ export default function RecentsPage() {
             {inviteToast}
           </div>
         </>
+        
       )}
     </>
   );

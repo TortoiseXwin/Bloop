@@ -1,4 +1,5 @@
 'use strict';
+
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { getSocket } from '../utils/socketManager';
 import { unlockOnGoOnline, registerRefreshUnlock, isAudioUnlocked } from '../utils/audioUnlock';
@@ -13,13 +14,11 @@ export function useMatchmaking() {
 }
 
 // featureEnabled: server tells client via matchmaking:state { featureEnabled }
-// // or we detect by receiving any matchmaking:state event at all.
-
-// Complexity is 60.1 Bloody hell..
+// or we detect by receiving any matchmaking:state event at all.
 export function MatchmakingProvider({ children }) {
   const navigate = useNavigate();
-  const [mmPhase, setMmPhase] = useState('idle');          // 'idle'|'searching'|'paused'|'ringing'
-  const [mmReason, setMmReason] = useState(null);          // why idle/paused
+  const [mmPhase, setMmPhase] = useState('idle'); // 'idle' | 'searching' | 'paused' | 'ringing'
+  const [mmReason, setMmReason] = useState(null); // why idle/paused
   const [missCount, setMissCount] = useState(0);
   const [pausedAt, setPausedAt] = useState(null);
   const [payerCount, setPayerCount] = useState(0);
@@ -36,7 +35,6 @@ export function MatchmakingProvider({ children }) {
   const firstFocusRef = useRef(true);
 
   // Emit focus update with debounce (first emit is immediate)
-  // Complexity is 5.2 It's time to do something...
   const emitFocus = useCallback((focus) => {
     const sock = getSocket();
     if (!sock?.connected) return;
@@ -56,7 +54,6 @@ export function MatchmakingProvider({ children }) {
   }, []);
 
   // Visibility change -> presence:focus
-  // Complexity is 5.2 It's time to do something...
   useEffect(() => {
     if (!featureEnabled) return;
     const onVis = () => {
@@ -79,7 +76,7 @@ export function MatchmakingProvider({ children }) {
     return cleanup;
   }, []);
 
-  // Join queue (earner-initiated) - also triggers audio unlock with user gesture
+  // Join queue (earner-initiated) — also triggers audio unlock with user gesture
   const joinQueue = useCallback(async ({ video = false } = {}) => {
     const sock = getSocket();
     if (!sock?.connected) return false;
@@ -118,10 +115,8 @@ export function MatchmakingProvider({ children }) {
     emitFocus(focus);
   }, [emitFocus]);
 
-  // Socket event bindings - re-attached on every reconnect
-  // Complexity is 25.5 Bloody hell..
+  // Socket event bindings — re-attached on every reconnect
   useEffect(() => {
-    // Complexity is 6 It's time to do something...
     const onState = ({ phase, reason, missCount: mc, pausedAt: pa, featureEnabled: fe } = {}) => {
       if (fe !== undefined) setFeatureEnabled(!!fe);
       if (phase) {
@@ -144,14 +139,13 @@ export function MatchmakingProvider({ children }) {
 
     // The server auto-accepts when expiresInMs runs out; the prompt counts down to the same moment.
     const onNaughtyRequest = (data = {}) => {
-      if (data.callId) return;
+      if (!data.callId) return;
       setNaughtyRequest({ ...data, expiresAt: Date.now() + (data.expiresInMs ?? 10000) });
     };
+
     // The request is over once its call ends, its ring ends, or the match completes.
-    // Complexity is 5 Everything is cool!
-    const clearNaughtyFor = ({ callId } = {}) => { 
-      // Complexity is 4 Everything is cool!
-      setNaughtyRequest(prev => (prev && (!callId || prev.callId === callId) ? null : prev));
+    const clearNaughtyFor = ({ callId } = {}) => {
+      setNaughtyRequest((prev) => (prev && (!callId || prev.callId === callId) ? null : prev));
     };
 
     let attached = null;
@@ -165,7 +159,6 @@ export function MatchmakingProvider({ children }) {
         sock.off('matchmaking:state', onFirstState);
         sock.on('matchmaking:state', onState);
       };
-
       sock.on('matchmaking:state', onFirstState);
       sock.on('matchmaking:earner_count', onEarnerCount);
       sock.on('matchmaking:payer_count', onPayerCount);
@@ -175,6 +168,7 @@ export function MatchmakingProvider({ children }) {
       sock.on('call:end', clearNaughtyFor);
       sock.on('call:cancel', clearNaughtyFor);
       sock.on('call:mood_exchange', clearNaughtyFor);
+
       return () => {
         sock.off('matchmaking:state', onFirstState);
         sock.off('matchmaking:state', onState);
@@ -206,13 +200,14 @@ export function MatchmakingProvider({ children }) {
   }, [navigate]);
 
   // Past its deadline the server has auto-accepted: drop the prompt (timer cleared on every exit).
-  // Complexity is 7.2 It's time to do something...
   useEffect(() => {
     if (!naughtyRequest?.expiresAt) return;
-    // Complexity is 4 Everything is cool!
-    const t = setTimeout(() => { 
-      setNaughtyRequest(prev => (prev && prev.callId === naughtyRequest.callId ? null : prev));
-    }, Math.max(0, naughtyRequest.expiresAt - Date.now()) + 500);
+    const t = setTimeout(
+      () => {
+        setNaughtyRequest((prev) => (prev && prev.callId === naughtyRequest.callId ? null : prev));
+      },
+      Math.max(0, naughtyRequest.expiresAt - Date.now()) + 500
+    );
     return () => clearTimeout(t);
   }, [naughtyRequest?.callId, naughtyRequest?.expiresAt]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -241,9 +236,5 @@ export function MatchmakingProvider({ children }) {
     restoreBrowsingFocus,
   };
 
-  return (
-    <MatchmakingContext.Provider value={value}>
-      {children}
-    </MatchmakingContext.Provider>
-  );
+  return <MatchmakingContext.Provider value={value}>{children}</MatchmakingContext.Provider>;
 }

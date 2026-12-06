@@ -1,0 +1,68 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  background: rgba(2, 4, 14, .8);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.card {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 420px;
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid rgba(167, 139, 250, .22);
+  border-radius: 28px;
+  background: linear-gradient(155deg, #171329, #0d0c1e 58%);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .03) inset, 0 8px 24px rgba(0, 0, 0, .4), 0 40px 80px rgba(0, 0, 0, .65);
+  color: #f1f5f9;
+}
+
+.card button:disabled { cursor: default; opacity: .55; }
+.card button:focus-visible { outline: 2px solid #a78bfa; outline-offset: 3px; }
+.summary { position: relative; padding: 24px 24px 20px; border-bottom: 1px solid rgba(255, 255, 255, .05); }
+.eyebrow { display: flex; align-items: center; gap: 7px; margin-bottom: 22px; font-size: 10px; font-weight: 700; letter-spacing: .16em; color: #b7afcd; text-transform: uppercase; }
+.eyebrow span { width: 6px; height: 6px; border-radius: 50%; background: #a78bfa; }
+.callerRow { display: flex; gap: 16px; align-items: center; }
+.peerName { position: relative; z-index: 1; margin-bottom: 9px; font-size: 17px; font-weight: 800; letter-spacing: -.025em; overflow-wrap: anywhere; }
+.duration { position: relative; z-index: 1; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 7px 11px; border: 1px solid rgba(245, 179, 1, .22); border-radius: 12px; background: rgba(245, 179, 1, .09); color: #f8cc63; }
+.duration strong { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.duration span { font-size: 10px; color: #c7ae79; }
+.socialActions { position: relative; z-index: 1; display: flex; gap: 9px; margin-top: 20px; }
+.socialActions button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 40px; padding: 8px; border: 1px solid rgba(255, 255, 255, .13); border-radius: 12px; background: rgba(255, 255, 255, .04); color: #e1ddea; font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.socialActions button svg { flex-shrink: 0; }
+.socialActions .follow { border-color: rgba(167, 139, 250, .32); background: rgba(139, 92, 246, .18); color: #d8c8ff; }
+.socialActions .follow[aria-pressed="true"] { background: rgba(139, 92, 246, .1); color: #d8c8ff; }
+.friendError { position: relative; z-index: 1; margin: 12px 0 0; color: #f4adb2; font-size: 12px; line-height: 1.5; }
+.body { min-width: 0; padding: 24px; }
+.title { margin: 0 0 8px; font-size: 27px; font-weight: 750; text-align: left; color: #f5f2ff; letter-spacing: -.045em; line-height: 1.15; }
+.subtitle { margin: 0 0 24px; font-size: 12.5px; line-height: 1.6; color: #a9a2bb; }
+.stars { display: flex; justify-content: space-evenly; gap: 4px; margin-bottom: 12px; padding: 17px 10px; border: 1px solid rgba(255, 255, 255, .07); border-radius: 18px; background: rgba(255, 255, 255, .025); }
+.hint { padding: 15px 0; text-align: center; font-size: 12px; color: #8f879f; }
+.tagsHeading { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 12px; font-size: 12px; font-weight: 700; color: #d9d3e8; }
+.tagsHeading span:last-child { font-size: 10px; font-weight: 400; color: #8f879f; }
+.safetyFooter { margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, .06); text-align: center; }
+.safetyFooter button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 0 12px; border: none; background: transparent; color: #b7a3b2; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+
+@media (min-width: 580px) {
+  .card { display: grid; grid-template-columns: 152px minmax(0, 1fr); max-width: 570px; }
+  .summary { padding: 22px 18px; border-right: 1px solid rgba(255, 255, 255, .05); border-bottom: none; }
+  .eyebrow { margin-top: 40px; }
+  .callerRow { flex-direction: column; align-items: flex-start; gap: 20px; }
+  .socialActions { flex-direction: column; }
+  .body { padding: 20px; }
+  .title { font-size: 25px; }
+}
+
+@media (max-width: 359px) {
+  .summary, .body { padding: 20px 16px; }
+  .stars { gap: 0; padding-right: 0; padding-left: 0; }
+}

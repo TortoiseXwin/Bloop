@@ -2,9 +2,12 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import { profileAPI } from '../api';
 import { useProfileQuery } from '../hooks/useProfileQuery';
 
-const SafeModeContext = createContext({ safeMode: false, toggleSafeMode: () => {}, loading: false });
+const SafeModeContext = createContext({
+  safeMode: false,
+  toggleSafeMode: () => {},
+  loading: false,
+});
 
-// Complexity is 6.3 It's time to do something...
 export function SafeModeProvider({ children }) {
   const { data: profile } = useProfileQuery();
   const [safeMode, setSafeMode] = useState(false);

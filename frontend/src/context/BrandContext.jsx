@@ -4,16 +4,12 @@ import { BRAND } from '../config/brand';
 const BrandContext = createContext(BRAND);
 
 /**
- * BrandProvider — injects brand tokens into the app.
- *
+ * BrandProvider injects brand tokens into the app.
  * - Sets document.title to brandName
  * - Injects --color-brand-primary CSS variable if themeOverrides is set
  * - Exposes BRAND config to the whole component tree via useBrand()
  */
-
-// Complexity is 5.3 It's time to do something...
 export function BrandProvider({ children }) {
-  // Complexity is 4 Everything is cool!
   useEffect(() => {
     // Page title
     document.title = BRAND.name;
@@ -31,9 +27,11 @@ export function BrandProvider({ children }) {
     }
   }, []);
 
-  return (
-    <BrandContext.Provider value={BRAND}>
-      {children}
-    </BrandContext.Provider>
-  );
+  return <BrandContext.Provider value={BRAND}>{children}</BrandContext.Provider>;
 }
+
+export function useBrand() {
+  return useContext(BrandContext);
+}
+
+export default BrandContext;

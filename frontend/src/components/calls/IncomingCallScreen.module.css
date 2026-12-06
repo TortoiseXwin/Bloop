@@ -1,0 +1,539 @@
+/*
+ * IncomingCallScreen design tokens + component styles
+ * WCAG 2.2 AA mobile-first · prefers-reduced-motion aware
+ */
+
+.screen {
+  /* Design tokens */
+  --ic-bg-1: #faf8f4;
+  --ic-bg-2: #f5f2ec;
+  --ic-surface: rgba(0, 0, 0, 0.04);
+  --ic-border: rgba(0, 0, 0, 0.08);
+  --ic-text: #111827;
+  --ic-text-sub: #4b5563;
+  --ic-text-muted: #9ca3af;
+
+  --ic-answer: #059669;
+  --ic-answer-hover: #047857;
+  --ic-answer-active: #065f46;
+  --ic-answer-glow: rgba(5, 150, 105, 0.3);
+
+  --ic-decline-icon: #f87171;
+  --ic-decline-bg: rgba(255, 255, 255, 0.055);
+  --ic-decline-border: rgba(239, 68, 68, 0.32);
+  --ic-decline-hover: rgba(239, 68, 68, 0.1);
+
+  --ic-verified: #10b981;
+  --ic-focus: #818cf8;
+
+  --ic-avatar-ring: rgba(16, 185, 129, 0.25);
+
+  --ic-btn: 64px;
+
+  /* Layout */
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: linear-gradient(175deg, var(--ic-bg-1) 0%, var(--ic-bg-2) 100%);
+  padding:
+    max(env(safe-area-inset-top, 0px), 20px)
+    24px
+    max(env(safe-area-inset-bottom, 0px), 24px);
+  font-family: 'Inter', system-ui, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  overflow: hidden;
+}
+
+/* Visually hidden, screen-reader accessible */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* HEADER */
+.header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+  animation: ic-fadeUp 280ms ease both;
+}
+
+.callLabel {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 13px;
+  border-radius: 999px;
+  background: var(--ic-surface);
+  border: 1px solid var(--ic-border);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ic-text-sub);
+  line-height: 1;
+}
+
+.menuBtn {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--ic-border);
+  background: var(--ic-surface);
+  color: var(--ic-text-sub);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background 0.15s, color 0.15s;
+}
+.menuBtn:hover { background: rgba(255, 255, 255, 0.09); color: var(--ic-text); }
+.menuBtn:active { background: rgba(255, 255, 255, 0.13); }
+.menuBtn:focus-visible {
+  outline: 3px solid var(--ic-focus);
+  outline-offset: 3px;
+}
+
+/* AVATAR SECTION */
+.avatarSection {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 32px 0 24px;
+  flex-shrink: 0;
+}
+
+.avatarRing {
+  position: absolute;
+  inset: 16px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ic-avatar-ring);
+  animation: ic-softPulse 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.avatarWrap {
+  border-radius: 50%;
+  overflow: hidden;
+  position: relative;
+  z-index: 1;
+  box-shadow:
+    0 0 0 3px rgba(99, 102, 241, 0.15),
+    0 0 0 7px rgba(99, 102, 241, 0.05),
+    0 16px 48px rgba(0, 0, 0, 0.55);
+}
+
+/* CALLER IDENTITY */
+.callerInfo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 0 24px;
+  text-align: center;
+  animation: ic-fadeUp 360ms ease 60ms both;
+}
+
+.callerName {
+  margin: 0;
+  font-family: 'Poppins', 'Inter', system-ui, sans-serif;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.4px;
+  color: var(--ic-text);
+  line-height: 1.15;
+  text-wrap: balance;
+  word-break: break-word;
+  max-width: 300px;
+}
+
+.callerStatus {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ic-text-muted);
+  letter-spacing: 0.05em;
+  min-height: 18px;
+}
+
+/* Only rendered when backend confirms isVerified === true */
+.verifiedBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px 3px 8px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.28);
+  color: var(--ic-verified);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+/* EARNINGS HINT (earner only, secondary) */
+.earningsHint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 16px 0 0;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: var(--ic-surface);
+  border: 1px solid var(--ic-border);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ic-text-sub);
+  flex-shrink: 0;
+  animation: ic-fadeUp 420ms ease 100ms both;
+}
+
+/* SPACER pushes controls to bottom */
+.spacer {
+  flex: 1;
+  min-height: 16px;
+}
+
+/* CALL ACTIONS */
+.actions {
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 0 24px;
+  flex-shrink: 0;
+  animation: ic-fadeUp 480ms ease 140ms both;
+}
+
+.actionGroup {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 11px;
+}
+
+.actionLabel {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ic-text-sub);
+  letter-spacing: 0.1px;
+}
+
+/* Answer — primary, emerald */
+.answerBtn {
+  position: relative;
+  overflow: visible;
+  width: var(--ic-btn);
+  height: var(--ic-btn);
+  border-radius: 50%;
+  border: none;
+  background: var(--ic-answer);
+  box-shadow: 0 6px 24px var(--ic-answer-glow);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  color: #fff;
+  transition: background 0.15s, transform 0.15s, box-shadow 0.15s;
+  animation: ic-btnSpring 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) 180ms both;
+}
+
+/* Expanding ring that loops — draws attention without pressure */
+.answerBtn::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 2px solid rgba(5, 150, 105, 0.5);
+  animation: ic-answerRing 2s ease-out infinite 0.8s;
+  pointer-events: none;
+}
+
+/* Phone icon rocks like a ringing handset */
+.answerBtn svg {
+  animation: ic-phoneRing 2.4s ease-in-out infinite 1.2s;
+  transform-origin: center bottom;
+}
+
+.answerBtn:hover {
+  background: var(--ic-answer-hover);
+  box-shadow: 0 8px 32px var(--ic-answer-glow);
+  transform: translateY(-2px);
+}
+.answerBtn:active {
+  background: var(--ic-answer-active);
+  transform: scale(0.93);
+}
+.answerBtn:focus-visible {
+  outline: 3px solid var(--ic-focus);
+  outline-offset: 4px;
+}
+.answerBtn[aria-disabled="true"] {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+/* Decline — secondary/destructive */
+.declineBtn {
+  width: var(--ic-btn);
+  height: var(--ic-btn);
+  border-radius: 50%;
+  border: 1px solid var(--ic-decline-border);
+  background: var(--ic-decline-bg);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  color: var(--ic-decline-icon);
+  transition: background 0.15s, transform 0.15s;
+  animation: ic-btnSpring 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) 260ms both;
+}
+
+/* End-call icon fades in/out gently — secondary cue only */
+.declineBtn svg {
+  animation: ic-declineFade 2.8s ease-in-out infinite 1.4s;
+}
+
+.declineBtn:hover {
+  background: var(--ic-decline-hover);
+  transform: translateY(-2px);
+}
+.declineBtn:active { transform: scale(0.93); }
+.declineBtn:focus-visible {
+  outline: 3px solid var(--ic-focus);
+  outline-offset: 4px;
+}
+.declineBtn[aria-disabled="true"] {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+/* Connecting spinner inside answer button */
+.connectingSpinner {
+  width: 26px;
+  height: 26px;
+  border: 3px solid rgba(255, 255, 255, 0.2);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: ic-spin 0.75s linear infinite;
+}
+
+/* SAFETY OVERFLOW MENU */
+.safetyMenu {
+  position: absolute;
+  top: 60px;
+  right: 20px;
+  z-index: 100;
+  min-width: 210px;
+  background: #fff;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 14px;
+  padding: 6px 0;
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.3),
+    0 12px 40px rgba(0, 0, 0, 0.5);
+  animation: ic-menuIn 160ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+.menuItem {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  background: none;
+  border: none;
+  color: var(--ic-text);
+  font-size: 14px;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.12s;
+}
+.menuItem:hover { background: rgba(255, 255, 255, 0.06); }
+.menuItem:focus-visible {
+  outline: 2px solid var(--ic-focus);
+  outline-offset: -2px;
+  border-radius: 8px;
+}
+
+.menuItemDestructive { color: #f87171; }
+
+.menuDivider {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--ic-border);
+}
+
+/* STATE OVERLAYS */
+.stateOverlay {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: rgba(250, 248, 244, 0.92);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  padding: 32px;
+  text-align: center;
+  animation: ic-fadeUp 200ms ease both;
+}
+
+.stateHeading {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ic-text);
+  line-height: 1.3;
+}
+
+.stateSubtext {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ic-text-sub);
+  margin: 0;
+}
+
+.retryBtn {
+  margin-top: 12px;
+  padding: 11px 28px;
+  min-height: 44px;
+  border-radius: 999px;
+  border: 1px solid var(--ic-border);
+  background: var(--ic-surface);
+  color: var(--ic-text);
+  font-size: 14px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.retryBtn:hover { background: rgba(0, 0, 0, 0.06); }
+.retryBtn:focus-visible {
+  outline: 3px solid var(--ic-focus);
+  outline-offset: 3px;
+}
+
+/* HOME INDICATOR */
+.homeBar {
+  width: 120px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.1);
+  margin-top: 20px;
+  flex-shrink: 0;
+}
+
+/* KEYFRAMES */
+@keyframes ic-softPulse {
+  0%, 100% { opacity: 0.35; transform: scale(1); }
+  50% { opacity: 0.8; transform: scale(1.08); }
+}
+
+@keyframes ic-fadeUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes ic-menuIn {
+  from { opacity: 0; transform: scale(0.95) translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes ic-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Button spring entry — slides up with elastic overshoot */
+@keyframes ic-btnSpring {
+  0% { opacity: 0; transform: translateY(20px) scale(0.82); }
+  55% { opacity: 1; transform: translateY(-4px) scale(1.06); }
+  75% { transform: translateY(2px) scale(0.97); }
+  100% { opacity: 1; transform: none; }
+}
+
+/* Expanding ring around the answer button */
+@keyframes ic-answerRing {
+  0% { transform: scale(1); opacity: 0.6; }
+  65% { transform: scale(1.38); opacity: 0; }
+  100% { transform: scale(1.38); opacity: 0; }
+}
+
+/* Phone handset rocks ±12° like a ringing phone */
+@keyframes ic-phoneRing {
+  0%, 45%, 100% { transform: rotate(0deg); }
+  48% { transform: rotate(-14deg); }
+  52% { transform: rotate(14deg); }
+  56% { transform: rotate(-10deg); }
+  60% { transform: rotate(10deg); }
+  64% { transform: rotate(-5deg); }
+  68% { transform: rotate(0deg); }
+}
+
+/* End-call icon opacity fade — subtle, not urgent */
+@keyframes ic-declineFade {
+  0%, 40%, 100% { opacity: 1; }
+  70% { opacity: 0.45; }
+}
+
+/* REDUCED MOTION */
+@media (prefers-reduced-motion: reduce) {
+  .avatarRing { animation: none; opacity: 0.5; }
+  .connectingSpinner { animation: none; border-top-color: rgba(255, 255, 255, 0.6); }
+  .answerBtn { animation: none; }
+  .answerBtn::before { animation: none; display: none; }
+  .answerBtn svg { animation: none; }
+  .declineBtn { animation: none; }
+  .declineBtn svg { animation: none; }
+  .header,
+  .avatarSection,
+  .callerInfo,
+  .earningsHint,
+  .actions,
+  .stateOverlay,
+  .safetyMenu { animation: none; }
+}
+
+/* LANDSCAPE MOBILE */
+@media (orientation: landscape) and (max-height: 500px) {
+  .screen {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    column-gap: 32px;
+    padding-top: 12px;
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), 12px);
+  }
+  .header { width: 100%; }
+  .avatarSection { margin: 0; }
+  .callerInfo { align-items: flex-start; text-align: left; flex: 1; }
+  .callerName { font-size: 20px; }
+  .earningsHint { margin-top: 8px; }
+  .spacer { display: none; }
+  .actions { width: auto; flex-direction: column; padding: 0; gap: 16px; }
+  .homeBar { display: none; }
+}
