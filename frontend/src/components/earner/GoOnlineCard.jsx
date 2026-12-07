@@ -1,3 +1,9 @@
+import React from 'react';
+import { useTheme } from '../../context/ThemeContext';
+import { useEarnerAvailability } from './useEarnerAvailability';
+import GenderVerifyModal from '../coins/GenderVerifyModal';
+import useDemandBoost from '../../hooks/useDemandBoost';
+
 export default function GoOnlineCard({ user, className, style }) {
   const av = useEarnerAvailability();
   const { darkMode } = useTheme();
