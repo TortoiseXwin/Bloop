@@ -193,7 +193,7 @@ CREATE TABLE users (
   premium_messages_forced_off_reason TEXT,
   premium_messages_forced_off_until TIMESTAMPTZ,
   premium_messages_updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-  referral_type VARCHAR(20) DEFAULT 'traditional_earner_varying',
+  referral_type VARCHAR(32) DEFAULT 'traditional_earner_varying',
   payer_referral_inr_balance NUMERIC(12,2) DEFAULT 0 NOT NULL,
   total_calls INTEGER DEFAULT 0 NOT NULL,
   avg_call_rating NUMERIC(3,2) DEFAULT 3.50 NOT NULL,
@@ -432,9 +432,10 @@ CREATE INDEX idx_coin_lot_alloc_lot ON coin_lot_allocations (lot_id);
 
 CREATE TABLE coin_purchases (
   razorpay_payment_id VARCHAR(64) PRIMARY KEY,
+  user_uuid UUID NOT NULL REFERENCES users(uuid),
   pack_id VARCHAR(40) NOT NULL,
-  coins_added INTEGER NOT NULL
-  -- (remaining columns/indexes were cut off at bottom-left of coin_purchases shot)
+  coins_added INTEGER NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT now() NOT NULL
 );
 
 -- first, a user with an open debt cannot start calls (coinPurchaseService, callBillingService).
@@ -475,7 +476,7 @@ CREATE TABLE commission_ledger (
 
 CREATE INDEX idx_commission_ledger_pending_reverse ON commission_ledger (hold_until) WHERE released = false AND reversed_at IS NULL; -- verify exact partial predicate in source
 CREATE INDEX idx_commission_ledger_referred ON commission_ledger (referred_user_uuid);
-CREATE INDEX idx_commission_ledger_referrer ON commission_ledger (referrer_uuid, created_at DESC);
+CREATE INDEX idx_commission_ledger_referrer ON commission_ledger (referrer_uuid, credited_at DESC);
 
 CREATE TABLE commission_withdrawals (
   id SERIAL PRIMARY KEY,
@@ -691,14 +692,16 @@ CREATE TABLE earner_tiers (
   audio_rate_paise INTEGER NOT NULL CHECK (audio_rate_paise > 0),
   video_rate_paise INTEGER NOT NULL CHECK (video_rate_paise > 0),
   message_rate_paise INTEGER NOT NULL CHECK (message_rate_paise >= 0),
-  promo_cap_minutes INTEGER NOT NULL DEFAULT 0,
+  promo_cap_minutes INTEGER DEFAULT 0,
+  promo_cap_pct NUMERIC(5,2) CHECK (promo_cap_pct >= 0 AND promo_cap_pct <= 100),
   sort_order INTEGER NOT NULL DEFAULT 0,
   is_active BOOLEAN NOT NULL DEFAULT true,
   color TEXT,
   daily_target_paise INTEGER NOT NULL DEFAULT 25000 CHECK (daily_target_paise >= 0),
-  quality_floor NUMERIC(3,2) NOT NULL DEFAULT 0.500 CHECK (quality_floor >= 0 AND quality_floor <= 1),
+  quality_prior NUMERIC(3,2) NOT NULL DEFAULT 0.500 CHECK (quality_prior >= 0 AND quality_prior <= 1),
   created_at TIMESTAMPTZ DEFAULT now(),
-  updated_at TIMESTAMPTZ DEFAULT now()
+  updated_at TIMESTAMPTZ DEFAULT now(),
+  CONSTRAINT earner_tiers_promo_cap_exclusive CHECK (promo_cap_minutes IS NULL OR promo_cap_pct IS NULL)
 );
 
 -- Effective-dated rate history per tier. Admin rate edits insert a new row here
@@ -709,10 +712,12 @@ CREATE TABLE tier_rate_versions (
   tier_id INTEGER NOT NULL REFERENCES earner_tiers(id),
   audio_rate_paise INTEGER NOT NULL,
   video_rate_paise INTEGER NOT NULL,
-  promo_cap_minutes INTEGER NOT NULL,
+  promo_cap_minutes INTEGER,
+  promo_cap_pct NUMERIC(5,2) CHECK (promo_cap_pct >= 0 AND promo_cap_pct <= 100),
   effective_from TIMESTAMPTZ NOT NULL,
   created_by TEXT,
-  created_at TIMESTAMPTZ DEFAULT now()
+  created_at TIMESTAMPTZ DEFAULT now(),
+  CONSTRAINT tier_rate_versions_promo_cap_exclusive CHECK (promo_cap_minutes IS NULL OR promo_cap_pct IS NULL)
 );
 
 CREATE INDEX idx_tier_rate_effective ON tier_rate_versions (tier_id, effective_from DESC);
@@ -722,7 +727,7 @@ CREATE INDEX idx_tier_rate_effective ON tier_rate_versions (tier_id, effective_f
 -- promo-minute qualification credit at roughly what as daily catch-up or the
 -- 3-promo-minute-call budget (RATE_PROMO_3MIN_PER_CALL) would normally reach,
 -- i.e. at most 1/5th of Elite's 300-minute threshold - admin-editable from here on.
-INSERT INTO earner_tiers (tier_key, display_name, threshold_minutes, audio_rate_paise, video_rate_paise, message_rate_paise, promo_cap_minutes, sort_order, is_active, color, daily_target_paise, quality_floor) VALUES
+INSERT INTO earner_tiers (tier_key, display_name, threshold_minutes, audio_rate_paise, video_rate_paise, message_rate_paise, promo_cap_minutes, sort_order, is_active, color, daily_target_paise, quality_prior) VALUES
   ('starter', 'Starter', 0, 50, 175, 5, 60, 0, true, '#9ca3af', 25000, 0.50),
   ('growth', 'Growth', 200, 100, 350, 12, 60, 1, true, '#3b82f6', 50000, 0.60),
   ('premium', 'Premium', 350, 150, 525, 20, 60, 2, true, '#a855f7', 75000, 0.70),

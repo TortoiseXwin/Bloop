@@ -20,6 +20,7 @@ export default function EarnerSearchPill({ left = 0, right = 0, placement = 'abo
   const status = useEarnerSearchStatus(av);
   const user = useMemo(() => { try { return JSON.parse(localStorage.getItem('user')) || {}; } catch { return {}; } }, []);
 
+  const visible = av.anyOn && !HIDDEN_ROUTES.some(route => pathname.startsWith(route));
   useSearchPillSlot(visible);
 
   if (!visible) return null;

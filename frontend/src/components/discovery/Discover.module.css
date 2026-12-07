@@ -1,0 +1,466 @@
+/* Container and Layout */
+.container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+
+.loadingCard { text-align: center; padding: 60px 20px; background: var(--bg-card); border-radius: 12px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1); }
+.loadingIcon { font-size: 48px; margin-bottom: 16px; }
+.loadingText { font-size: 18px; color: var(--color-primary); font-weight: 600; }
+
+/* Visitor Badge */
+.visitorBadge {
+  position: fixed; top: 20px; left: 20px; background: var(--gradient-primary); color: white; padding: 8px 16px; border-radius: 20px;
+  font-size: 14px; font-weight: 700; box-shadow: 0 4px 12px rgba(74, 144, 226, 0.3); z-index: 1000; display: flex; align-items: center; gap: 8px;
+}
+
+.visitorIcon { font-size: 16px; }
+
+.visitorSeparator { margin: 0 4px; opacity: 0.7; }
+
+/* Header */
+.header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+
+.title { background: var(--gradient-primary); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; font-weight: 700; font-size: 28px; margin: 0; }
+
+.headerActions { display: flex; gap: 8px; align-items: center; }
+
+/* Buttons */
+.refreshButton {
+  padding: 8px 16px; border-radius: 8px; border: 1px solid var(--color-primary); background: var(--bg-card); color: var(--color-primary); font-weight: 600;
+  font-size: 14px; cursor: pointer; transition: all 0.3s; display: flex; align-items: center; gap: 6px;
+}
+
+.refreshButton:hover { background: var(--color-primary); color: white; }
+
+.viewModeToggle { display: flex; gap: 8px; background: var(--bg-input); padding: 4px; border-radius: 8px; border: 1px solid var(--border-subtle); }
+
+.viewToggleButton {
+  padding: 8px 16px; border-radius: 6px; border: none; background: transparent; color: var(--text-secondary); font-weight: 600;
+  font-size: 14px; cursor: pointer; transition: all 0.3s; display: flex; align-items: center; gap: 6px;
+}
+
+.viewToggleButton.active { background: var(--gradient-primary); color: white; }
+
+/* Gender Tabs */
+.genderTabsContainer { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+
+.genderTabsLabel { width: 100%; font-size: 14px; font-weight: 600; color: var(--text-secondary); margin-bottom: 8px; }
+
+.genderTab {
+  padding: 10px 20px; border-radius: 8px; border: 1px solid var(--border-subtle); background: var(--bg-card); color: var(--text-secondary);
+  font-weight: 500; cursor: pointer; font-size: 14px; transition: all 0.3s;
+}
+
+.genderTab.active { font-weight: 600; border-width: 2px; }
+
+.genderTab.blue.active { border-color: var(--color-primary); background: var(--color-primary-light); color: var(--color-primary); }
+
+.genderTab.pink.active { border-color: var(--color-danger); background: linear-gradient(135deg, rgba(239, 68, 68, 0.1), rgba(239, 68, 68, 0.05)); color: var(--color-danger); }
+
+.genderTab.purple.active { border-color: var(--accent-2); background: linear-gradient(135deg, rgba(118, 75, 162, 0.1), rgba(118, 75, 162, 0.05)); color: var(--accent-2); }
+
+/* Age Filter */
+.ageFilterCard { margin-bottom: 20px; padding: 12px 16px; background: var(--bg-hover); border-radius: 12px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1); }
+
+.ageFilterControls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+.ageFilterLabel { font-size: 14px; font-weight: 600; color: var(--text-secondary); }
+
+.agePresetButton {
+  padding: 4px 10px; border-radius: 12px; border: 1px solid var(--border-subtle); background: var(--bg-card); color: var(--text-muted);
+  font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.2s;
+}
+
+.agePresetButton.active { border: 2px solid var(--color-primary); background: var(--color-primary); color: white; }
+
+.ageInputGroup { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+
+.ageInput { width: 50px; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--border-subtle); font-size: 13px; font-weight: 600; text-align: center; }
+
+.ageSeparator { color: var(--text-muted); font-size: 14px; }
+
+.ageResetButton { padding: 4px 8px; border-radius: 6px; border: 1px solid var(--border-subtle); background: var(--bg-card); color: var(--text-muted); font-size: 11px; cursor: pointer; }
+
+.ageSlider { margin-top: 10px; position: relative; height: 6px; border-radius: 3px; }
+
+.ageSliderInput { position: absolute; width: 100%; height: 6px; top: 0; left: 0; opacity: 0; cursor: pointer; }
+
+.ageSliderInput:first-child { z-index: 2; }
+
+.ageSliderInput:last-child { z-index: 1; }
+
+/* Main Tabs Mobile First */
+.mainTabs {
+  display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; background: var(--bg-nav);
+  backdrop-filter: blur(10px); border-radius: 16px; padding: 6px; border: 1px solid rgba(102, 126, 234, 0.1); box-shadow: 0 4px 16px rgba(102, 126, 234, 0.1);
+}
+
+.mainTab {
+  flex: 1; min-width: 110px; padding: 10px 18px; border: none; background: transparent; color: var(--text-secondary); font-weight: 600; font-size: 13px; cursor: pointer;
+  transition: all 0.3s ease; border-radius: 10px; display: flex; align-items: center; justify-content: center; white-space: nowrap; position: relative; overflow: hidden;
+}
+
+.mainTab::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+  background: linear-gradient(135deg, rgba(102, 126, 234, 0.1), rgba(118, 75, 162, 0.1)); opacity: 0; transition: opacity 0.3s ease;
+}
+
+.mainTab:hover::before { opacity: 1; }
+
+.mainTab:hover { color: var(--color-primary); transform: translateY(-1px); }
+
+.mainTab:not(:first-child) {
+}
+
+.mainTab.active { background: var(--gradient-primary); color: white; box-shadow: 0 6px 20px rgba(102, 126, 234, 0.3); transform: translateY(-1px); }
+
+.mainTab.active::before { opacity: 0; }
+
+/* Desktop: Larger tabs with more spacing */
+@media (min-width: 768px) {
+  .mainTabs { gap: 10px; border-radius: 18px; padding: 10px; }
+  .mainTab { flex: 1; padding: 16px 24px; font-size: 15px; border-radius: 12px; font-weight: 600; }
+  .mainTab:not(:first-child) {
+  }
+  .mainTab.active { box-shadow: 0 8px 24px rgba(102, 126, 234, 0.4); }
+}
+
+/* Error and Empty States */
+.errorCard {
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.1), rgba(220, 38, 38, 0.05)); border: 2px solid rgba(239, 68, 68, 0.3); padding: 20px;
+  text-align: center; border-radius: 12px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.errorTitle { color: var(--color-danger); font-weight: 600; margin-bottom: 8px; font-size: 16px; }
+
+.errorMessage { color: var(--text-secondary); font-size: 14px; }
+
+.retryButton { margin-top: 12px; }
+
+.emptyCard { background: var(--bg-card-alt); border: 2px solid var(--border-focus); padding: 40px; text-align: center; border-radius: 12px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1); }
+
+.emptyTitle { font-size: 24px; margin-bottom: 16px; background: var(--gradient-primary); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+
+.emptyMessage { color: var(--text-secondary); font-size: 16px; margin-bottom: 12px; }
+
+.emptySubtext { color: var(--text-muted); font-size: 14px; }
+
+.noMatchesCard { padding: 40px; text-align: center; border-radius: 12px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1); background: var(--bg-card); }
+
+.noMatchesIcon { font-size: 48px; margin-bottom: 16px; }
+
+.noMatchesTitle { font-size: 20px; color: var(--text-secondary); margin-bottom: 12px; }
+
+.noMatchesMessage { color: var(--text-muted); margin-bottom: 16px; }
+
+.matchCount { color: var(--text-muted); margin-bottom: 12px; font-size: 13px; }
+
+/* Match Grid */
+.matchGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+
+.matchCard { background: var(--bg-card); border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1); transition: transform 0.3s, box-shadow 0.3s; padding: 0; }
+
+.matchCard:hover { transform: translateY(-4px); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15); }
+
+.matchImageContainer { position: relative; }
+
+.matchImage { height: 180px; object-fit: cover; width: 100%; border-radius: 8px 8px 0 0; }
+
+.likeOverlay { position: absolute; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; border-radius: 8px 8px 0 0; }
+
+.flagOverlay { position: absolute; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; border-radius: 8px 8px 0 0; z-index: 1; }
+
+.flagBadge {
+  position: absolute; top: 6px; right: 6px; background: var(--color-danger); color: white; padding: 2px 8px; border-radius: 8px;
+  font-size: 10px; font-weight: 700; display: flex; align-items: center; gap: 3px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3); z-index: 2;
+}
+
+.likeBadge {
+  position: absolute; top: 6px; left: 6px; background: var(--color-danger); color: white; padding: 2px 8px; border-radius: 8px;
+  font-size: 10px; font-weight: 700; display: flex; align-items: center; gap: 3px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3); z-index: 2;
+}
+
+.matchInfo { padding: 10px; }
+
+.matchName { display: flex; align-items: center; gap: 4px; font-size: 14px; margin-bottom: 4px; }
+
+.matchLocation { color: var(--text-muted); margin-bottom: 4px; font-size: 11px; }
+
+.matchBio {
+  font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; overflow: hidden; text-overflow: ellipsis;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.3;
+}
+
+.matchInterests { margin-bottom: 6px; display: flex; gap: 4px; flex-wrap: wrap; }
+
+.interestTag { background: var(--tag-bg); padding: 2px 6px; border-radius: 8px; font-size: 10px; color: var(--color-primary); font-weight: 600; }
+
+.interestMore { font-size: 10px; color: var(--text-muted); }
+
+.matchActions { display: flex; gap: 4px; flex-wrap: wrap; }
+
+/* Action Buttons */
+.actionButton {
+  flex: 1; min-width: 60px; background: var(--bg-card); font-weight: 600; border: 1.5px solid;
+  font-size: 11px; padding: 6px 8px; border-radius: 8px; cursor: pointer; transition: all 0.3s ease;
+}
+
+.messageButton { color: var(--color-success); border-color: var(--color-success); }
+
+.messageButton:hover { background: var(--color-success); color: white; }
+
+.friendButton { color: var(--color-primary); border-color: var(--color-primary); }
+
+.friendButton:hover { background: var(--color-primary); color: white; }
+
+.friendButton:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.likeButton { color: var(--color-danger); border-color: var(--color-danger); }
+
+.likeButton:hover { background: var(--color-danger); color: white; }
+
+.flagButton { background: var(--bg-card); color: var(--color-danger); border-color: var(--color-danger); font-weight: 600; padding: 6px 8px; font-size: 11px; }
+
+.flagButton:hover { background: var(--color-danger); color: white; }
+
+/* List View */
+.matchList { display: flex; flex-direction: column; gap: 4px; }
+
+.matchListItem {
+  padding: 8px 12px; display: flex; align-items: center; gap: 12px; cursor: pointer;
+  transition: all 0.3s; border: 1px solid var(--border-subtle); background: var(--bg-card); border-radius: 12px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.matchListItem:hover { background: var(--bg-hover); border-color: var(--color-primary); }
+
+.matchListImage { width: 45px; height: 45px; border-radius: 6px; object-fit: cover; border: 1px solid var(--border-subtle); }
+
+.matchListInfo { flex: 1; min-width: 0; }
+
+.matchListHeader { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; flex-wrap: wrap; }
+
+.matchListName { font-size: 13px; font-weight: 600; color: var(--text-primary); margin: 0; display: flex; align-items: center; gap: 4px; }
+
+.matchListLocation { font-size: 11px; color: var(--text-muted); }
+
+.flaggedLabel { font-size: 10px; background: rgba(220, 38, 38, 0.1); color: var(--color-danger); padding: 2px 6px; border-radius: 8px; font-weight: 700; }
+
+.matchListBio { font-size: 12px; color: var(--text-muted); margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.matchListActions { display: flex; gap: 4px; align-items: center; }
+
+.listActionButton {
+  padding: 6px 10px; font-size: 16px; white-space: nowrap; background: var(--bg-card); font-weight: 700;
+  border: 2px solid; border-radius: 8px; cursor: pointer; transition: all 0.3s ease;
+}
+
+.listActionButton.message { color: var(--color-success); border-color: var(--color-success); }
+
+.listActionButton.message:hover { background: var(--color-success); color: white; }
+
+.listActionButton.friend { color: var(--color-primary); border-color: var(--color-primary); }
+
+.listActionButton.friend:hover { background: var(--color-primary); color: white; }
+
+.listActionButton.like { color: var(--color-danger); border-color: var(--color-danger); }
+
+.listActionButton.like:hover { background: var(--color-danger); color: white; }
+
+.listActionButton.flag { color: var(--color-danger); border-color: var(--color-danger); }
+
+.listActionButton.flag:hover { background: var(--color-danger); color: white; }
+
+/* Inbox */
+.inboxContainer { display: flex; gap: 20px; height: calc(100vh - 250px); }
+
+.conversationsList { width: 320px; background: var(--bg-card); border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1); border: 1px solid var(--border-subtle); }
+
+.conversationsHeader { padding: 12px 16px; border-bottom: 1px solid var(--border-subtle); background: var(--bg-input); font-weight: 600; font-size: 14px; color: var(--text-primary); }
+
+.conversationsScroll { overflow-y: auto; max-height: calc(100vh - 300px); }
+
+.emptyConversations { padding: 40px 20px; text-align: center; color: var(--text-muted); font-size: 14px; }
+
+.conversationItem {
+  padding: 12px 16px; border-bottom: 1px solid var(--border-subtle); cursor: pointer; background: var(--bg-card);
+  transition: background 0.2s; display: flex; align-items: center; gap: 12px;
+}
+
+.conversationItem.active { background: var(--bg-input); }
+
+.conversationItem:hover:not(.active) { background: var(--bg-input); }
+
+.conversationAvatar { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; border: 2px solid var(--border-subtle); }
+
+.conversationInfo { flex: 1; min-width: 0; }
+
+.conversationNameRow { display: flex; justify-content: space-between; align-items: center; }
+
+.conversationName { margin: 0; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-primary); }
+
+.unreadBadge { background: var(--color-danger); color: white; border-radius: 10px; padding: 2px 6px; font-size: 11px; font-weight: 600; }
+
+.lastMessage { margin: 4px 0 0 0; font-size: 12px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.messageTime { margin: 2px 0 0 0; font-size: 11px; color: var(--text-placeholder); }
+
+.chatWindow {
+  flex: 1; background: var(--bg-card); border-radius: 8px; display: flex;
+  flex-direction: column; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1); overflow: hidden; border: 1px solid var(--border-subtle);
+}
+
+.chatHeader { padding: 12px 16px; border-bottom: 1px solid var(--border-subtle); background: var(--bg-input); display: flex; align-items: center; gap: 12px; }
+
+.chatAvatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 2px solid var(--color-primary); }
+
+.chatName { margin: 0; font-size: 15px; font-weight: 600; color: var(--text-primary); }
+
+.typingIndicator { margin: 2px 0 0 0; font-size: 12px; color: var(--color-primary); font-style: italic; }
+
+.messagesContainer { flex: 1; overflow-y: auto; padding: 16px; background: var(--bg-input); }
+
+.messageRow { display: flex; margin-bottom: 8px; }
+
+.messageRow.sender { justify-content: flex-end; }
+
+.messageRow.receiver { justify-content: flex-start; }
+
+.messageBubble { max-width: 70%; padding: 8px 12px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1); font-size: 14px; }
+
+.messageBubble.sender { border-radius: 12px 12px 2px 12px; background: var(--color-primary); color: white; }
+
+.messageBubble.receiver { border-radius: 12px 12px 12px 2px; background: var(--bg-card); color: var(--text-primary); }
+
+.messageText { margin: 0; word-break: break-word; }
+
+.messageFooter { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; gap: 8px; }
+
+.messageTimestamp { font-size: 10px; opacity: 0.7; }
+
+.readReceipt { font-size: 10px; opacity: 0.7; }
+
+.messageInputForm { padding: 12px; border-top: 1px solid var(--border-subtle); background: var(--bg-card); }
+
+.messageInputRow { display: flex; gap: 8px; }
+
+.messageInput { flex: 1; margin: 0; padding: 8px 12px; font-size: 14px; border: 1px solid var(--border-subtle); border-radius: 8px; }
+
+.sendButton { padding: 8px 16px; font-size: 14px; }
+
+.sendButton:disabled { opacity: 0.5; }
+
+.emptyChat { display: flex; align-items: center; justify-content: center; height: 100%; color: var(--text-muted); }
+
+.emptyChatContent { text-align: center; }
+
+.emptyChatIcon { font-size: 48px; margin-bottom: 12px; }
+
+.emptyChatTitle { font-size: 16px; font-weight: 600; }
+
+.emptyChatText { font-size: 14px; }
+
+/* Friends Tab */
+.friendsContainer { display: flex; flex-direction: column; gap: 20px; }
+
+.friendsSection { background: var(--bg-card); border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1); border: 1px solid var(--border-subtle); }
+
+.friendsSectionHeader { font-size: 18px; font-weight: 700; color: var(--text-primary); margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+
+.requestCard {
+  padding: 16px; border: 1px solid var(--border-subtle); border-radius: 8px; margin-bottom: 12px; display: flex;
+  align-items: center; gap: 16px; background: var(--bg-card); transition: all 0.3s;
+}
+
+.requestCard:hover { background: var(--bg-hover); border-color: var(--color-primary); }
+
+.requestAvatar { width: 60px; height: 60px; border-radius: 50%; object-fit: cover; border: 2px solid var(--border-subtle); }
+
+.requestInfo { flex: 1; min-width: 0; }
+
+.requestName { font-size: 16px; font-weight: 600; color: var(--text-primary); margin-bottom: 4px; }
+
+.requestMeta { font-size: 13px; color: var(--text-muted); margin-bottom: 8px; }
+
+.requestMessage {
+  font-size: 14px; color: var(--text-secondary); font-style: italic; background: var(--bg-input);
+  padding: 8px 12px; border-radius: 6px; border-left: 3px solid var(--color-primary);
+}
+
+.requestActions { display: flex; gap: 8px; }
+
+.acceptButton {
+  padding: 8px 16px; background: var(--bg-card); color: var(--color-success); border: 2px solid var(--color-success); border-radius: 8px;
+  font-weight: 600; font-size: 14px; cursor: pointer; transition: all 0.3s;
+}
+
+.acceptButton:hover { background: var(--color-success); color: white; }
+
+.rejectButton {
+  padding: 8px 16px; background: var(--bg-card); color: var(--color-danger); border: 2px solid var(--color-danger); border-radius: 8px;
+  font-weight: 600; font-size: 14px; cursor: pointer; transition: all 0.3s;
+}
+
+.rejectButton:hover { background: var(--color-danger); color: white; }
+
+.cancelButton {
+  padding: 8px 16px; background: var(--bg-card); color: var(--text-muted); border: 2px solid var(--text-muted); border-radius: 8px;
+  font-weight: 600; font-size: 14px; cursor: pointer; transition: all 0.3s;
+}
+
+.cancelButton:hover { background: var(--text-muted); color: white; }
+
+.friendCard {
+  padding: 16px; border: 1px solid var(--border-subtle); border-radius: 8px; margin-bottom: 12px; display: flex;
+  align-items: center; gap: 16px; background: var(--bg-card); transition: all 0.3s;
+}
+
+.friendCard:hover { background: var(--bg-hover); border-color: var(--color-primary); }
+
+.friendAvatar { width: 60px; height: 60px; border-radius: 50%; object-fit: cover; border: 2px solid var(--color-primary); }
+
+.friendInfo { flex: 1; min-width: 0; }
+
+.friendName { font-size: 16px; font-weight: 600; color: var(--text-primary); margin-bottom: 4px; }
+
+.friendMeta { font-size: 13px; color: var(--text-muted); }
+
+.friendActions { display: flex; gap: 8px; }
+
+.viewProfileButton {
+  padding: 8px 16px; background: var(--bg-card); color: var(--color-primary); border: 2px solid var(--color-primary); border-radius: 8px;
+  font-weight: 600; font-size: 14px; cursor: pointer; transition: all 0.3s;
+}
+
+.viewProfileButton:hover { background: var(--color-primary); color: white; }
+
+.removeFriendButton {
+  padding: 8px 16px; background: var(--bg-card); color: var(--color-danger); border: 2px solid var(--color-danger); border-radius: 8px;
+  font-weight: 600; font-size: 14px; cursor: pointer; transition: all 0.3s;
+}
+
+.removeFriendButton:hover { background: var(--color-danger); color: white; }
+
+.emptyFriends { text-align: center; padding: 40px 20px; color: var(--text-muted); }
+
+.emptyFriendsIcon { font-size: 48px; margin-bottom: 12px; }
+
+.emptyFriendsTitle { font-size: 18px; font-weight: 600; color: var(--text-secondary); margin-bottom: 8px; }
+
+.emptyFriendsText { font-size: 14px; }
+
+.guestBanner { background: var(--bg-card-alt); border: 2px solid var(--border-focus); border-radius: 12px; padding: 30px; text-align: center; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1); }
+
+.guestBannerIcon { font-size: 64px; margin-bottom: 16px; }
+
+.guestBannerTitle { font-size: 24px; font-weight: 700; background: var(--gradient-primary); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 12px; }
+
+.guestBannerText { font-size: 16px; color: var(--text-secondary); margin-bottom: 20px; }
+
+.signupButton {
+  padding: 12px 32px; background: var(--gradient-primary); color: white; border: none; border-radius: 8px;
+  font-weight: 700; font-size: 16px; cursor: pointer; transition: all 0.3s; box-shadow: 0 4px 12px rgba(74, 144, 226, 0.3);
+}
+
+.signupButton:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(74, 144, 226, 0.4); }
+
+:global([data-theme="dark"]) .signupButton { box-shadow: 0 4px 12px rgba(129, 140, 248, 0.35); }
+
+:global([data-theme="dark"]) .signupButton:hover { box-shadow: 0 6px 16px rgba(129, 140, 248, 0.5); }

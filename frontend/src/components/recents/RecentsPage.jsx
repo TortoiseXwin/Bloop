@@ -11,7 +11,7 @@ import { useTranslation } from 'react-i18next';
 import UserAvatar from '../shared/UserAvatar';
 import { useProfileQuery } from '../../hooks/useProfileQuery';
 import { getSocket } from '../../utils/socketManager';
-import useWindowWidth, { MOBILE_BREAKPOINT } from '../../hooks/useWindowWidth';
+import { useWindowWidth, MOBILE_BREAKPOINT } from '../../hooks/useWindowWidth';
 import { isEarnerGender } from '../../utils/genderAccent';
 
 function formatDuration(seconds) {

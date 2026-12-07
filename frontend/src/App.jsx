@@ -413,7 +413,7 @@ function AppContent({ user, onLogout, onUserUpdate }) {
                         pointerEvents: isDiscoverRoute ? 'auto' : 'none',
                         paddingTop: isNoNavRoute ? '0' : (isMobile ? '64px' : `${desktopTopNavOffset}px`),
                         paddingLeft: isNoNavRoute ? '0' : (isMobile ? '0' : `${desktopSideNavOffset}px`),
-                        paddingRight: isMobile ? '234px' : '0',
+                        paddingRight: '0',
                         paddingBottom: isMobile && !isNoBottomBarRoute ? '72px' : '0',
                     }}
                 >

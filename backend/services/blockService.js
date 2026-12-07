@@ -116,3 +116,12 @@ function emitBlockChanged(io, blockerId, blockedId, blocked) {
   io.to(`user:${blockerId}`).emit('block:changed', { ...base, userId: blockedId });
   io.to(`user:${blockedId}`).emit('block:changed', { ...base, userId: blockerId });
 }
+
+module.exports = {
+  getBlockedIds,
+  getBlockedUuids: getBlockedIds,
+  isBlockedEitherWay,
+  filterBlocked,
+  invalidate,
+  emitBlockChanged,
+};

@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import Modal from '../../ui/Modal';
 import Button from '../../ui/Button';
 
@@ -8,10 +7,11 @@ import Button from '../../ui/Button';
  * gate: { code: 'VIP_REQUIRED' | 'NO_COINS', price, messages, balance }
  */
 // Complexity is 19.2 You must be kidding
-export default function VipMessageSheet({ gate, otherName, onBuy, onClose }) {
-  const navigate = useNavigate();
+export default function VipMessageSheet({ open, gate, otherName, onConfirm, onBuyCoins, onClose }) {
   const [buying, setBuying] = useState(false);
   const [error, setError] = useState('');
+  if (!open || !gate) return null;
+
   const noCoins = gate.code === 'NO_COINS' || (gate.balance ?? 0) < gate.price;
   const name = otherName?.split(' ')[0] || 'the recipient';
 
@@ -20,7 +20,7 @@ export default function VipMessageSheet({ gate, otherName, onBuy, onClose }) {
     setBuying(true);
     setError('');
     try {
-      await onBuy();
+      await onConfirm();
     } catch (e) {
       setError(e?.response?.data?.error || 'Could not complete the purchase. Try again.');
       setBuying(false);
@@ -30,7 +30,7 @@ export default function VipMessageSheet({ gate, otherName, onBuy, onClose }) {
   // Per-message price set by the earner (premium messages): the send is refused until the payer tops up.
   if (gate.code === 'PREMIUM_MESSAGE_NO_COINS') {
     return (
-      <Modal isOpen title="Not enough coins" onClose={onClose} size="sm" variant="bottom-sheet">
+      <Modal isOpen={open} title="Not enough coins" onClose={onClose} size="sm" variant="bottom-sheet">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55, color: 'var(--text-secondary)' }}>
             Messages to {name} cost {gate.price} coin{gate.price === 1 ? '' : 's'} each. Your message wasn't sent — top up to keep chatting.
@@ -38,7 +38,7 @@ export default function VipMessageSheet({ gate, otherName, onBuy, onClose }) {
           <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
             Your balance: <strong>{gate.balance ?? 0} coins</strong>
           </div>
-          <Button variant="primary" size="lg" fullWidth onClick={() => { onClose(); navigate('/buy-coins'); }}>Buy coins</Button>
+          <Button variant="primary" size="lg" fullWidth onClick={onBuyCoins}>Buy coins</Button>
           <Button variant="ghost" size="lg" fullWidth onClick={onClose}>Not now</Button>
         </div>
       </Modal>
@@ -46,7 +46,7 @@ export default function VipMessageSheet({ gate, otherName, onBuy, onClose }) {
   }
 
   return (
-    <Modal isOpen title={noCoins ? 'Not enough coins' : 'Send VIP messages'} onClose={onClose} size="sm" variant="bottom-sheet">
+    <Modal isOpen={open} title={noCoins ? 'Not enough coins' : 'Send VIP messages'} onClose={onClose} size="sm" variant="bottom-sheet">
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55, color: 'var(--text-secondary)' }}>
           {gate.capReached
@@ -65,7 +65,7 @@ export default function VipMessageSheet({ gate, otherName, onBuy, onClose }) {
         </div>
         {error && <div role="alert" style={{ fontSize: 12, color: '#ef4444' }}>{error}</div>}
         {noCoins ? (
-          <Button variant="primary" size="lg" fullWidth onClick={() => { onClose(); navigate('/buy-coins'); }}>Buy coins</Button>
+          <Button variant="primary" size="lg" fullWidth onClick={onBuyCoins}>Buy coins</Button>
         ) : (
           <Button variant="primary" size="lg" fullWidth loading={buying} onClick={buy}>Pay {gate.price} coins and send</Button>
         )}

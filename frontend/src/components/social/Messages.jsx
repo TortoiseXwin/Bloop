@@ -485,6 +485,7 @@ export default function Messages({ user = null }) {
       return new Date(b.last_message_time || 0) - new Date(a.last_message_time || 0);
     });
   }, [effectiveConversations, pinnedIds, search]);
+  const pinnedSet = useMemo(() => new Set(pinnedIds), [pinnedIds]);
 
   const isOtherTyping = selectedConversation && typingUsers[selectedConversation.other_user_id];
   const partnerAccent = selectedConversation ? getGenderAccent(selectedConversation.other_user_gender) : null;
@@ -535,17 +536,19 @@ export default function Messages({ user = null }) {
       <div className={styles.layout}>
         {showList && (
           <ConversationList
-            conversations={sortedConversations}
-            selectedId={selectedConversation?.id}
-            pinnedIds={pinnedIds}
+            conversations={conversations}
+            sortedConversations={sortedConversations}
+            pinnedSet={pinnedSet}
+            selectedConversation={selectedConversation}
             search={search}
-            onSearchChange={setSearch}
+            setSearch={setSearch}
             onSelect={handleSelectConversation}
             onTogglePin={handleTogglePin}
-            onDiscover={() => navigate('/chat-with-strangers')}
-            onFindMatch={handleFindRandomMatch}
-            findingMatch={randomBusy}
-            darkMode={darkMode}
+            hasPinned={pinnedIds.length > 0}
+            isEarner={isEarner}
+            isPremium={isPremium}
+            onRandomChat={handleFindRandomMatch}
+            randomBusy={randomBusy}
           />
         )}
 
@@ -629,14 +632,16 @@ export default function Messages({ user = null }) {
         )}
       </div>
 
-      <VipMessageSheet
-        open={!!vipGate}
-        gate={vipGate}
-        darkMode={darkMode}
-        onClose={() => setVipGate(null)}
-        onConfirm={handleUnlockVip}
-        onBuyCoins={() => { setVipGate(null); navigate('/wallet'); }}
-      />
+      {vipGate && (
+        <VipMessageSheet
+          open
+          gate={vipGate}
+          otherName={selectedConversation?.other_user_name}
+          onClose={() => setVipGate(null)}
+          onConfirm={handleUnlockVip}
+          onBuyCoins={() => { setVipGate(null); navigate('/wallet'); }}
+        />
+      )}
 
       {blockConfirmOpen && selectedConversation && (
         <div

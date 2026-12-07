@@ -2,14 +2,17 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { earnerAPI } from '../../api';
 import { SignalBars } from './CallStage';
-import WithdrawalModal from '../coins/WithdrawalModal';
-import WithdrawBlockedModal from '../coins/WithdrawBlockedModal';
+// Temporarily disabled until the withdrawal modal sources are restored.
+// import WithdrawalModal from '../coins/WithdrawalModal';
+// import WithdrawBlockedModal from '../coins/WithdrawBlockedModal';
 import { useWallet } from '../../context/WalletContext';
 import { useWindowWidth } from '../../hooks/useWindowWidth';
 import useTierCatalog from '../../hooks/useTierCatalog';
 import { TierStar } from '../shared/TierStar';
 import useDemandBoost from '../../hooks/useDemandBoost';
 import BoostChip from './BoostChip';
+
+// const MIN_WITHDRAW_PAISE = 5000;
 
 const FONT = '"Inter", "SF Pro Text", -apple-system, sans-serif';
 const FONT_HDG = '"Poppins", "SF Pro Display", -apple-system, sans-serif';
@@ -109,8 +112,6 @@ function CallRow({ call, c }) {
   );
 }
 
-const MIN_WITHDRAW_PAISE = 5000;
-
 function TierProgressCard({ earnerTier, c }) {
   const { tier, nextTier } = useTierInfo(earnerTier);
   const [qual, setQual] = useState(null);
@@ -120,8 +121,9 @@ function TierProgressCard({ earnerTier, c }) {
   const [walletPaiseFromDash, setWalletPaiseFromDash] = useState(null);
   const [converting, setConverting] = useState(false);
   const [convertMsg, setConvertMsg] = useState(null);
-  const [withdrawOpen, setWithdrawOpen] = useState(false);
-  const [withdrawHint, setWithdrawHint] = useState(null);
+  // Temporarily disabled until the withdrawal modal sources are restored.
+  // const [withdrawOpen, setWithdrawOpen] = useState(false);
+  // const [withdrawHint, setWithdrawHint] = useState(null);
   const { refreshBalance } = useWallet();
 
   useEffect(() => {
@@ -220,6 +222,7 @@ function TierProgressCard({ earnerTier, c }) {
                 <div style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: c.sub, fontFamily: FONT }}>Wallet</div>
                 <div style={{ fontSize: 17, fontWeight: 800, color: walletPaise > 0 ? '#16a34a' : c.sub, letterSpacing: '-0.02em', fontFamily: FONT_HDG }}>₹{walletInr}</div>
               </div>
+              {/*
               <button onClick={() => {
                 if (walletPaise < MIN_WITHDRAW_PAISE) { setWithdrawHint(`You need at least ₹${MIN_WITHDRAW_PAISE / 100} in your wallet to withdraw.`); return; }
                 setWithdrawHint(null); setWithdrawOpen(true);
@@ -227,8 +230,12 @@ function TierProgressCard({ earnerTier, c }) {
                 style={{ padding: '7px 14px', borderRadius: 10, border: 'none', background: c.light ? '#059669' : '#059669', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: FONT }}>
                 Withdraw
               </button>
+              <WithdrawBlockedModal message={withdrawHint} onClose={() => setWithdrawHint(null)} />
+              */}
+              <span style={{ fontSize: 11, fontWeight: 600, color: c.sub, fontFamily: FONT }}>
+                Withdrawals temporarily unavailable
+              </span>
             </div>
-            <WithdrawBlockedModal message={withdrawHint} onClose={() => setWithdrawHint(null)} />
 
             <div style={{ padding: '10px 12px' }}>
               <div style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: c.sub, fontFamily: FONT, marginBottom: 6 }}>Unconverted Minutes</div>
@@ -267,7 +274,9 @@ function TierProgressCard({ earnerTier, c }) {
           </div>
         );
       })()}
+      {/*
       {withdrawOpen && <WithdrawalModal onClose={() => { setWithdrawOpen(false); refreshBalance(); }} />}
+      */}
 
       {tierVisible && nextTier ? (
         <>

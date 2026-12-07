@@ -150,7 +150,7 @@ function initCleanupService(pool, redisClient, io) {
         // Coin-hold janitor - every minute: releases holds stranded by a dead process or a call that
         // never started, and repairs a coin_hold column stuck above its ledger.
         setInterval(() => withRedisLock('lock:sweep:coin_holds', 55, () =>
-            coinHoldsJanitor(pgPool).catch(err => console.error('[coinHold:janitor] Error:', err.message))
+            coinHolds.janitor(pgPool).catch(err => console.error('[coinHold:janitor] Error:', err.message))
         ), 60_000);
 
         // Payment safety nets + money reconciliation, each guarded by a short Redis lock so only one instance runs.

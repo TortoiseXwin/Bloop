@@ -136,6 +136,7 @@ export default function GoOnlineCard({ user, className, style }) {
         </section>
       )}
 
+      {/*
       {av.verifyOpen && (
         <GenderVerifyModal
           onClose={av.closeVerify}
@@ -143,6 +144,7 @@ export default function GoOnlineCard({ user, className, style }) {
           userEmail={user?.email}
         />
       )}
+      */}
     </>
   );
 }

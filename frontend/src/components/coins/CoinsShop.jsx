@@ -5,8 +5,9 @@ import { useCoins } from '../../context/CoinsContext';
 import { useWallet } from '../../context/WalletContext';
 import { referralAPI, walletAPI, earnerAPI, coinsAPI } from '../../api';
 import { useTheme } from '../../context/ThemeContext';
-import WithdrawalModal from './WithdrawalModal';
-import GenderVerifyModal from './GenderVerifyModal';
+// Temporarily disabled until the withdrawal and verification modal sources are restored.
+// import WithdrawalModal from './WithdrawalModal';
+// import GenderVerifyModal from './GenderVerifyModal';
 import styles from './CoinsShop.module.css';
 import s from './EarnerWallet.module.css';
 import { Users, Copy, Share2, Check, ArrowDownToLine, Receipt, Wallet, TrendingUp, ChevronRight, IndianRupee, Percent, UserPlus } from 'lucide-react';
@@ -24,7 +25,7 @@ function fmtINR(v) {
   return `₹${Math.round(v || 0).toLocaleString('en-IN')}`;
 }
 
-const MIN_WITHDRAW_INR = 50;
+// const MIN_WITHDRAW_INR = 50;
 
 function EarnerWallet({ user }) {
   const { balance: balancePaise, earnerTier, refreshBalance: refreshWallet } = useWallet();
@@ -32,7 +33,8 @@ function EarnerWallet({ user }) {
   const { darkMode: dm } = useTheme();
   const navigate = useNavigate();
 
-  const [withdrawOpen, setWithdrawOpen] = useState(false);
+  // Temporarily disabled until the withdrawal modal source is restored.
+  // const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [summary, setSummary] = useState(null);
   const [network, setNetwork] = useState(null);
   const [dashboard, setDashboard] = useState(null);
@@ -41,7 +43,7 @@ function EarnerWallet({ user }) {
 
   const isGuest = !!user?.is_guest;
   const inrValue = Math.floor(balancePaise / 100);
-  const canWithdraw = balancePaise >= MIN_WITHDRAW_INR * 100;
+  // const canWithdraw = balancePaise >= MIN_WITHDRAW_INR * 100;
 
   useEffect(() => {
     if (isGuest) return;
@@ -120,6 +122,7 @@ function EarnerWallet({ user }) {
                 <span className={s.heroNum}>{inrValue.toLocaleString('en-IN')}</span>
               </span>
             </div>
+            {/*
             <button
               onClick={() => setWithdrawOpen(true)}
               title={canWithdraw ? undefined : `Minimum ₹${MIN_WITHDRAW_INR} to withdraw - you can still complete KYC`}
@@ -128,16 +131,34 @@ function EarnerWallet({ user }) {
                 border: canWithdraw ? 'none' : '1px solid rgba(13,148,136,0.22)',
                 background: canWithdraw ? '#0d9488' : 'rgba(13,148,136,0.08)',
                 color: canWithdraw ? '#ffffff' : 'rgba(13,148,136,0.5)',
-                fontSize: 12, fontWeight: 800,
-                cursor: canWithdraw ? 'pointer' : 'default',
-                flexShrink: 0,
-                opacity: canWithdraw ? 1 : 0.6,
+                fontSize: 12, fontWeight: 800, cursor: canWithdraw ? 'pointer' : 'default',
+                flexShrink: 0, opacity: canWithdraw ? 1 : 0.6,
                 boxShadow: canWithdraw ? '0 2px 14px rgba(13,148,136,0.28)' : 'none',
+                fontFamily: 'inherit', transition: 'opacity 0.25s, background 0.25s',
+              }}
+            >
+              Withdraw →
+            </button>
+            */}
+            <button
+              type="button"
+              disabled
+              title="Withdrawals are temporarily unavailable"
+              style={{
+                padding: '9px 16px', borderRadius: 12,
+                border: '1px solid rgba(13,148,136,0.22)',
+                background: 'rgba(13,148,136,0.08)',
+                color: 'rgba(13,148,136,0.5)',
+                fontSize: 12, fontWeight: 800,
+                cursor: 'not-allowed',
+                flexShrink: 0,
+                opacity: 0.6,
+                boxShadow: 'none',
                 fontFamily: 'inherit',
                 transition: 'opacity 0.25s, background 0.25s',
               }}
             >
-              Withdraw →
+              Withdrawals paused
             </button>
           </div>
         </div>
@@ -384,7 +405,10 @@ function EarnerWallet({ user }) {
       </motion.div>
 
       {/* — Modals — */}
+      {/*
       {withdrawOpen && <WithdrawalModal onClose={() => setWithdrawOpen(false)} />}
+      */}
+      {/*
       {av.verifyOpen && (
         <GenderVerifyModal
           userEmail={user?.email}
@@ -392,6 +416,7 @@ function EarnerWallet({ user }) {
           onClose={av.closeVerify}
         />
       )}
+      */}
     </div>
   );
 }

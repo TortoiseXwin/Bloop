@@ -551,7 +551,7 @@ if (require.main === module) connectDatabaseAndCache().then(async () => {
         runPromoExpiry();
         setInterval(runPromoExpiry, 60 * 60 * 1000);
         runtimeConfig.init(redisClient);
-        runtimeConfig.load(pgPool).catch(err => console.error('[runtimeConfig]', err.message));
+        runtimeConfig.loadOverrides().catch(err => console.error('[runtimeConfig]', err.message));
         require('./config/earnerTiers').loadTiersFromDb(pgPool).catch(err => console.error('[earnerTiers] loadTiersFromDb failed:', err.message));
         runtimeConfig.onReload(() => require('./config/earnerTiers').loadTiersFromDb(pgPool));
         // Dedicated subscriber so other instances' admin changes propagate without a restart.
@@ -562,7 +562,7 @@ if (require.main === module) connectDatabaseAndCache().then(async () => {
             .catch(err => console.error('[runtimeConfig-sub] connect failed:', err.message));
 
         const runHourlyNotifScheduler = () => {
-            notifWorker.scheduleCoinsExpiryJobs(pgPool).catch(err =>
+            notifWorker.scheduleCoinExpiryJobs(pgPool).catch(err =>
                 console.error('[notif-scheduler] coins-expiry error:', err.message)
             );
         };

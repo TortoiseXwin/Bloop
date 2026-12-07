@@ -6,6 +6,8 @@ import { getSocket } from '../../../utils/socketManager';
 import { readMmState as readMM, clearMmState as clearMM } from '../../../utils/mmState';
 
 const NOUN = { audio: 'Voice', video: 'Video', chat: 'Chat' };
+const EMPTY_CONVERSATIONS = [];
+const EMPTY_PINNED = new Set();
 
 // Complexity is 22.6 You must be kidding
 function SearchStatusBar() {
@@ -79,7 +81,7 @@ function SearchStatusBar() {
 /* — Inbox: filter chips + earner banner + conversation rows — */
 // Complexity is 46.4 Bloody hell...
 export default function ConversationList({
-  conversations, sortedConversations, pinnedSet,
+  conversations = EMPTY_CONVERSATIONS, sortedConversations = EMPTY_CONVERSATIONS, pinnedSet = EMPTY_PINNED,
   selectedConversation, search, setSearch,
   onSelect, onTogglePin, hasPinned,
   isEarner = false, isPremium = false,
@@ -91,7 +93,10 @@ export default function ConversationList({
   const totalUnread = conversations.filter(c => (c.unread_count || 0) > 0).length;
   // Complexity is 4.1 Everything is cool!
   const visible = sortedConversations.filter(c => {
-    const matchesSearch = !search || c.other_user_name.toLowerCase().includes(search.toLowerCase());
+    const query = search?.toLowerCase() || '';
+    const matchesSearch = !query
+      || (c.other_user_name || '').toLowerCase().includes(query)
+      || (c.last_message || '').toLowerCase().includes(query);
     const matchesFilter = !filterUnread || c.unread_count > 0;
     return matchesSearch && matchesFilter;
   });

@@ -9,7 +9,6 @@ import {
 import { useCall } from '../../context/CallContext';
 import { useTheme } from '../../context/ThemeContext';
 import UserAvatar from '../shared/UserAvatar';
-import ConversationRow from '../social/messages/ConversationRow';
 import { messagesAPI, friendsAPI, confessionsAPI, profileAPI, callsAPI, earnerAPI, premiumChatAPI } from '../../api';
 import { useFollow } from '../../context/FollowContext';
 import RecentCallsStrip, { RecentChatsStrip } from './RecentCallsStrip';
@@ -30,14 +29,13 @@ import s from './HomePage.module.css';
 import CoinIcon from '../shared/CoinIcon';
 import { PAYER_RATE_LABELS } from '../../config/callConfig';
 import GoOnlineCard from '../earner/GoOnlineCard';
-import GenderVerifyModal from '../coins/GenderVerifyModal';
+// Temporarily disabled until the gender verification modal source is restored.
+// import GenderVerifyModal from '../coins/GenderVerifyModal';
 import { useEarnerAvailability } from '../earner/useEarnerAvailability';
 import EmptySlate from './EmptySlate';
 import HomeConnectBar from './HomeConnectBar';
 import HomeCommunityCard, { HomeAnnouncementBanner, HomeCommunityRulesCard, CommunityReminderSheet } from './HomeCommunityCard';
 import FriendSheet from './FriendSheet';
-import { coinsAPI } from '../../api';
-import { useCoins } from '../../context/CoinsContext';
 
 /* Constants */
 const fmtSecs = n => {
@@ -60,6 +58,7 @@ export default function HomePage({ user }) {
   const navigate = useNavigate();
   const { darkMode, toggleDarkMode } = useTheme();
   const { initiateCall } = useCall();
+  const { isFollowing, toggleFollow } = useFollow();
 
   const isEarner = isEarnerGender(user?.gender);
 
@@ -331,30 +330,123 @@ export default function HomePage({ user }) {
     setTimeout(() => setInviteToast(null), 3000);
   }, []);
 
-  const hasRecentCalls = loading.calls || callHistory.filter(c => (c.callType || c.call_type || 'audio').toLowerCase() !== 'chat').length > 0;
-  const hasRecentChats = loading.threads || premiumThreads.length > 0;
+  const recentCallItems = callHistory
+    .filter(call => (call.callType || call.call_type || 'audio').toLowerCase() !== 'chat')
+    .map(call => {
+      const peer = {
+        id: call.expertId || call.expert_id,
+        name: call.expertName || call.name || 'Unknown',
+        profile_picture: call.expertAvatar || call.avatarUrl || null,
+      };
+      return {
+        ...call,
+        id: call.callId || call.id,
+        name: peer.name,
+        callType: call.callType || call.call_type || 'audio',
+        durationSecs: call.durationSeconds ?? call.durationSecs ?? call.duration_seconds,
+        isOnline: call.expertIsOnline ?? call.isOnline ?? false,
+        isFollowing: peer.id ? isFollowing(peer.id) : false,
+        peer,
+        avatarUrl: peer.profile_picture,
+      };
+    });
+  const recentCallPeers = new Map(recentCallItems.map(call => [call.id, call.peer]));
+  const recentChatItems = [
+    ...conversations.map(conversation => ({
+      id: `conversation-${conversation.id}`,
+      kind: 'conversation',
+      other_id: conversation.other_user_id,
+      other_name: conversation.other_user_name,
+      other_online: conversation.other_user_is_online,
+      other_picture: conversation.other_user_picture,
+      last_body: conversation.last_message,
+      last_message_at: conversation.last_message_at,
+      unread_count: conversation.unread_count,
+    })),
+    ...premiumThreads.map(thread => ({ ...thread, kind: 'premium' })),
+  ].sort((a, b) => new Date(b.last_message_at || 0) - new Date(a.last_message_at || 0));
+  const hasRecentCalls = loading.calls || recentCallItems.length > 0;
+  const hasRecentChats = loading.convs || loading.threads || recentChatItems.length > 0;
   const recentNode = (hasRecentCalls || hasRecentChats) && (
     <motion.div {...sectionReveal}>
-      <RecentModule
-        callHistory={callHistory}
-        conversations={conversations}
-        premiumThreads={premiumThreads}
-        activeTab={activeTab}
-        onTab={setActiveTab}
-        loadingCalls={loading.calls}
-        loadingConvs={loading.convs}
-        loadingThreads={loading.threads}
-        errorsThreads={errors.threads}
-        onRetryThreads={fetchData}
-        onNavigate={navigate}
-        isEarner={isEarner}
-        onCallPayer={callPayer}
-        onCallPayerFree={callPayerFree}
-        onInvitePayer={invitePayer}
-        onInviteVoice={(peer) => initiateCall(peer, 'audio', 'normal')}
-        onInviteVideo={(peer) => initiateCall(peer, 'video', 'normal')}
-        onDiscover={() => navigate('/chat-with-strangers')}
-      />
+      <div role="tablist" aria-label="Recent activity" style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
+        {[
+          { key: 'calls', label: 'Calls' },
+          { key: 'chats', label: 'Chats' },
+        ].map(tab => (
+          <button
+            key={tab.key}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab.key}
+            onClick={() => setActiveTab(tab.key)}
+            style={{
+              padding: '6px 12px',
+              border: 'none',
+              borderRadius: 999,
+              background: activeTab === tab.key
+                ? (darkMode ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.09)')
+                : 'transparent',
+              color: darkMode ? '#fff' : '#171717',
+              fontSize: 12,
+              fontWeight: 700,
+              cursor: 'pointer',
+              fontFamily: 'inherit',
+            }}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+      {activeTab === 'calls' ? (
+        <RecentCallsStrip
+          calls={recentCallItems}
+          loading={loading.calls}
+          darkMode={darkMode}
+          isDemoMode={isGhost}
+          onToggleFollow={toggleFollow}
+          onInvite={callId => {
+            const peer = recentCallPeers.get(callId);
+            if (peer?.id) invitePayer(peer.id);
+          }}
+          onCallBack={(peer, callType) => {
+            if (isEarner) return callPayerFree(peer);
+            if (callType === 'audio') return callPayer(peer);
+            return initiateCall(peer, callType, 'normal');
+          }}
+          onSeeAll={() => navigate('/recents')}
+          emptyCtaLabel="Discover people"
+          onEmptyCta={() => navigate('/chat-with-strangers')}
+        />
+      ) : (
+        <>
+          <RecentChatsStrip
+            threads={recentChatItems}
+            loading={loading.convs || loading.threads}
+            darkMode={darkMode}
+            isDemoMode={isGhost}
+            onSelect={thread => {
+              if (thread.kind === 'conversation') {
+                navigate('/chat-with-strangers/messages', { state: { friendId: thread.other_id } });
+              } else {
+                navigate('/premium-chat', { state: { openThread: thread } });
+              }
+            }}
+            onSeeAll={() => navigate('/messages')}
+            emptyHint="Your recent conversations will appear here."
+            emptyCtaLabel="Open messages"
+            onEmptyCta={() => navigate('/messages')}
+          />
+          {(errors.convs || errors.threads) && (
+            <div role="alert" style={{ marginTop: 8, color: darkMode ? '#fca5a5' : '#b91c1c', fontSize: 12 }}>
+              Could not load recent chats.{' '}
+              <button type="button" onClick={fetchData} style={{ border: 0, background: 'none', color: 'inherit', textDecoration: 'underline', cursor: 'pointer' }}>
+                Retry
+              </button>
+            </div>
+          )}
+        </>
+      )}
     </motion.div>
   );
 
@@ -422,9 +514,6 @@ export default function HomePage({ user }) {
             <HomeAnnouncementBanner />
           </motion.div>
           <motion.div {...sectionReveal}>
-            <PromoRow onNavigate={navigate} isEarner={true} />
-          </motion.div>
-          <motion.div {...sectionReveal}>
             <HomeCommunityCard isEarner={true} />
           </motion.div>
         </>
@@ -433,15 +522,11 @@ export default function HomePage({ user }) {
           <motion.div {...sectionReveal}>
             <HomeCommunityRulesCard />
           </motion.div>
-          <PromoCoinsBanner isGuest={user?.account_type === 'guest'} />
           {dataErrorBanner}
           {friendsNode}
           {recentNode}
           <motion.div {...sectionReveal}>
             <HomeAnnouncementBanner />
-          </motion.div>
-          <motion.div {...sectionReveal}>
-            <PromoRow onNavigate={navigate} isEarner={false} />
           </motion.div>
           <motion.div {...sectionReveal}>
             <HomeCommunityCard isEarner={false} />
