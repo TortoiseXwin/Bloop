@@ -33,7 +33,7 @@ import es from '../earner/earner.module.css';
 import CoinIcon from '../shared/CoinIcon';
 import GoOnlineCard from '../earner/GoOnlineCard';
 import { PAYER_RATE_LABELS } from '../../config/callConfig';
-import useEarnerAvailability from '../earner/useEarnerAvailability';
+import { useEarnerAvailability } from '../earner/useEarnerAvailability';
 import GenderVerifyModal from '../coins/GenderVerifyModal';
 import EmptySlate from './EmptySlate';
 import HomeConnectBar from './HomeConnectBar';

@@ -18,8 +18,8 @@ export default defineConfig({
   server: {
     port: 3000,
     host: '0.0.0.0',
-    // Allow all hosts - required when running behind a container/reverse-proxy
-    allowedHosts: 'all',
+    // Permit rotating ngrok free subdomains without allowing arbitrary hosts.
+    allowedHosts: ['.ngrok-free.dev'],
     hmr: {
       clientPort: 3000,
     },
