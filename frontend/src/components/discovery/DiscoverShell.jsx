@@ -96,7 +96,7 @@ export default function DiscoverShell({ user }) {
             onClick={() => {
               if(isMessages) window.dispatchEvent(new CustomEvent('bloop:messages-home'));
               else navigate('/chat-with-strangers/messages');
-            }
+            }}
             style={{ ...tabBase, color: isMessages ? '#fff' : tabInactiveColor, fontWeight: isMessages ? '600' : '500' }}
           >
             {isMessages && (

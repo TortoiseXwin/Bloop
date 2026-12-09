@@ -1913,7 +1913,7 @@ export default function Discover({
     }
     navigate('/chat-with-strangers/messages', {
       state: {
-        userId: chatUser.id,
+        conversationId,
         userName: chatUser.name,
         userProfile: {
           id: chatUser.id,
