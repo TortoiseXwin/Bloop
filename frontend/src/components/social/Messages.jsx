@@ -122,9 +122,11 @@ export default function Messages({ user = null }) {
       syncStrangerConversations(next);
       setSelectedConversation(prev => prev ? (next.find(c => sameConversationId(c.id, prev.id)) || prev) : prev);
       setLoading(false);
+      return next;
     } catch {
       setError('Failed to load conversations');
       setLoading(false);
+      return null;
     }
   };
 
@@ -490,25 +492,31 @@ export default function Messages({ user = null }) {
   const isOtherTyping = selectedConversation && typingUsers[selectedConversation.other_user_id];
   const partnerAccent = selectedConversation ? getGenderAccent(selectedConversation.other_user_gender) : null;
 
-  // const handleFindRandomMatch = async () => {
-  //   if (randomBusy) return;
-  //   setRandomBusy(true);
-  //   try {
-  //     const res = await randomChatAPI.start();
-  //     const { conversation } = res.data || {};
-  //     if (conversation?.id) {
-  //       await fetchConversations();
-  //       setSelectedConversation(conversation);
-  //       fetchMessages(conversation.id);
-  //     } else {
-  //       toast.info('No one is online in random chat right now — try again in a moment');
-  //     }
-  //   } catch (err) {
-  //     toast.error(err?.response?.data?.error || 'Could not find a match right now');
-  //   } finally {
-  //     setRandomBusy(false);
-  //   }
-  // };
+  const handleFindRandomMatch = async () => {
+    if (randomBusy) return;
+    setRandomBusy(true);
+    try {
+      const res = await randomChatAPI.start();
+      const convId = res.data?.conversationId;
+      const list = convId ? await fetchConversations() : null;
+      const conversation = list ? find( c => sameConversationId(c.id, convId));
+      if (conversation) {
+        await fetchConversations();
+        setSelectedConversation(conversation);
+        fetchMessages(conversation.id);
+      } else {
+        toast.info('No one is online in random chat right now — try again in a moment');
+      }
+    } catch (err) {
+      if(err?.response?.data?.code === 'NOT_PAYER') {
+        navigate('/chat-with-strangers');
+        return;
+      }
+      toast.error(err?.response?.data?.error || 'Could not find a match right now');
+    } finally {
+      setRandomBusy(false);
+    }
+  };
 
   // ---- Render ----
   if (loading) {
@@ -547,8 +555,8 @@ export default function Messages({ user = null }) {
             hasPinned={pinnedIds.length > 0}
             isEarner={isEarner}
             isPremium={isPremium}
-            // onRandomChat={handleFindRandomMatch}
-            // randomBusy={randomBusy}
+            onRandomChat={handleFindRandomMatch}
+            randomBusy={randomBusy}
           />
         )}
 

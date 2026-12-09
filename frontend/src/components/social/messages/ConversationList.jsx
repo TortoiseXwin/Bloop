@@ -85,7 +85,7 @@ export default function ConversationList({
   selectedConversation, search, setSearch,
   onSelect, onTogglePin, hasPinned,
   isEarner = false, isPremium = false,
-  onAddFriend,
+  onAddFriend, onRandomChat, randomBusy=false,
 }) {
   const navigate = useNavigate();
   const [filterUnread, setFilterUnread] = useState(false);
