@@ -3,6 +3,7 @@ import { connectSocket } from '../utils/socketManager';
 import { fetchFreshUser, commitRestoredUser, refreshUser, registerUserSink, invalidateUserRefreshes } from '../utils/user';
 
 const STALE_KEYS = ['token', 'user', 'loginTime'];
+const SESSION_MSG_WINDOW_MS = 6*60*60*1000; 
 // Background retries after a transient restore failure (network down, server 5xx).
 const RETRY_DELAYS_MS = [2_000, 5_000, 15_000, 30_000, 60_000];
 
@@ -35,7 +36,8 @@ export function useSessionRestore() {
     let retryTimer = null;
 
     const endSession = (hadSession) => {
-      if (hadSession) sessionStorage.setItem('authMsg', 'Your session expired. Please sign in again.');
+      const loginAge = Date.now() - Number(localStorage.getItem('loginTime') || 0);
+      if (hadSession && loginAge >= 0 && loginAge <= SESSION_MSG_WINDOW_MS) sessionStorage.setItem('authMsg', 'Your session expired. Please sign in again.');
       invalidateUserRefreshes();
       clearStaleSession();
     };

@@ -582,12 +582,12 @@ function UserRow({
           tabIndex={0}
           ref={rowRef}
           onClick={() => {
-            if (!isDragging.current && !showActions) isGuest ? onGuestGate() : onChat(match);
+            if (!isDragging.current && !showActions)  onChat(match);
           }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
-              if (!showActions) isGuest ? onGuestGate() : onChat(match);
+              if (!showActions)  onChat(match);
             }
           }}
           onPointerDown={handlePointerDown}
@@ -914,7 +914,7 @@ function UserRow({
               onClick={(e) => {
                 e.stopPropagation();
                 setShowActions(false);
-                isGuest ? onGuestGate() : onChat(match);
+                onChat(match);
               }}
               style={{
                 display: 'flex',
@@ -1242,7 +1242,7 @@ function UserRow({
               <button
                 onClick={() => {
                   setShowModal(false);
-                  isGuest ? onGuestGate() : onChat(match);
+                  onChat(match);
                 }}
                 style={{
                   flex: 1,
@@ -1902,7 +1902,15 @@ export default function Discover({
     navigate('/call-connect', { state: { targetUser: callUser, callType } });
   };
 
-  const handleStartChat = (chatUser) => {
+  const handleStartChat = async (chatUser) => {
+    let conversationId;
+    try {
+      const res = await chatAPI.startConversation(chatUser.id);
+      conversationId = res.data.conversationId;
+    } catch (err) {
+      showToast(err.response?.data?.error || 'Failed to start chat. Try again', 'error');
+      return;
+    }
     navigate('/chat-with-strangers/messages', {
       state: {
         userId: chatUser.id,
@@ -2110,10 +2118,10 @@ export default function Discover({
             <div style={{ fontSize: 26, flexShrink: 0 }}>🔓</div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 13, fontWeight: 700, color: darkMode ? '#c4b5fd' : '#6366f1', marginBottom: 2 }}>
-                Chat & call with everyone here
+                unlock audio & video with everyone here
               </div>
               <div style={{ fontSize: 11, color: darkMode ? 'rgba(255,255,255,0.45)' : '#64748b', lineHeight: 1.4 }}>
-                Sign in and add coins to unlock chat, audio & video calls
+                chat is free - Sign in and add coins to unlock  audio & video calls
               </div>
             </div>
             <button

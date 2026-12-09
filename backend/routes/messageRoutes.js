@@ -166,7 +166,7 @@ router.get('/conversations', authenticate, conversationsLimiter, async (req, res
             )
             -- Blocked either way: the conversation disappears for both users
             AND NOT ((CASE WHEN c.user1_uuid = $1 THEN c.user2_uuid ELSE c.user1_uuid END)::text = ANY($2::text[]))
-            ORDER BY mc.unread_vip DESC, c.last_message_at DESC
+            ORDER BY mc.has_unread_vip DESC, c.last_message_at DESC
         `, [userId, [...await blockService.getBlockedUuids(pgPool, redisClient, userId)]]);
 
         for (const row of result.rows) {

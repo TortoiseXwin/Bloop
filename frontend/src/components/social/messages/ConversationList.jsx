@@ -85,7 +85,7 @@ export default function ConversationList({
   selectedConversation, search, setSearch,
   onSelect, onTogglePin, hasPinned,
   isEarner = false, isPremium = false,
-  onAddFriend, onRandomChat, randomBusy = false,
+  onAddFriend,
 }) {
   const navigate = useNavigate();
   const [filterUnread, setFilterUnread] = useState(false);
@@ -107,7 +107,7 @@ export default function ConversationList({
       {/* Payer search-in-progress strip */}
       <SearchStatusBar />
 
-      {onRandomChat && (
+      {/* {onRandomChat && (
         <div style={{ padding: '10px 12px 0', background: 'var(--bg-card)' }}>
           <button
             onClick={onRandomChat}
@@ -123,7 +123,7 @@ export default function ConversationList({
             {randomBusy ? 'Finding someone…' : 'Random Chat'}
           </button>
         </div>
-      )}
+      )} */}
 
       {/* Filter chips */}
       <div style={{ padding: '8px 12px', borderBottom: '1px solid var(--border-color)', background: 'var(--bg-card)' }}>
@@ -170,7 +170,8 @@ export default function ConversationList({
             )}
           </button>
           <button
-            onClick={() => navigate('/chat-with-strangers')}
+            onClick={() => { () => (onRandomChat ? onRandomChat() : navigate('/chat-with-strangers')) }}
+            disabled={randomBusy}
             aria-label="Start a new chat"
             style={{
               marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 5,
@@ -183,7 +184,7 @@ export default function ConversationList({
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
             </svg>
-            New Chat
+            {randomBusy ? 'Finding.....' : 'New Chat'}
           </button>
         </div>
       </div>
@@ -208,7 +209,7 @@ export default function ConversationList({
           </svg>
           <div>
             <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>Meet Companions</div>
-            <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 1 }}>Chat free with verified female creators</div>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 1 }}>Paid chat with verified female companions</div>
           </div>
           <svg style={{ marginLeft: 'auto', flexShrink: 0, opacity: 0.4 }} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <polyline points="9 18 15 12 9 6"/>

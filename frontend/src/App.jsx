@@ -269,8 +269,8 @@ function AppContent({ user, onLogout, onUserUpdate }) {
         location.pathname === '/community-rules' ||
         location.pathname === '/announcements' ||
         location.pathname === '/random-video' ||
-        location.pathname === '/random-audio';
-        //location.pathname === '/home';
+        location.pathname === '/random-audio' ||
+        (location.pathname === '/home' && !isEarnerUser);
 
     // Routes where MobileBottomBar renders in normal document flow (scrolls with content)
     // instead of pinned to the viewport – no reserved bottom padding needed there, since

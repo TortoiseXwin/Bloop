@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { messagesAPI, friendsAPI, safetyAPI, randomChatAPI } from '../../api';
+import { messagesAPI, friendsAPI, safetyAPI } from '../../api';
 import BloopLoader from '../shared/BloopLoader';
 import { trackConversation, untrackConversation, getSocket } from '../../utils/socketManager';
 import { useTranslation } from 'react-i18next';
@@ -490,25 +490,25 @@ export default function Messages({ user = null }) {
   const isOtherTyping = selectedConversation && typingUsers[selectedConversation.other_user_id];
   const partnerAccent = selectedConversation ? getGenderAccent(selectedConversation.other_user_gender) : null;
 
-  const handleFindRandomMatch = async () => {
-    if (randomBusy) return;
-    setRandomBusy(true);
-    try {
-      const res = await randomChatAPI.start();
-      const { conversation } = res.data || {};
-      if (conversation?.id) {
-        await fetchConversations();
-        setSelectedConversation(conversation);
-        fetchMessages(conversation.id);
-      } else {
-        toast.info('No one is online in random chat right now — try again in a moment');
-      }
-    } catch (err) {
-      toast.error(err?.response?.data?.error || 'Could not find a match right now');
-    } finally {
-      setRandomBusy(false);
-    }
-  };
+  // const handleFindRandomMatch = async () => {
+  //   if (randomBusy) return;
+  //   setRandomBusy(true);
+  //   try {
+  //     const res = await randomChatAPI.start();
+  //     const { conversation } = res.data || {};
+  //     if (conversation?.id) {
+  //       await fetchConversations();
+  //       setSelectedConversation(conversation);
+  //       fetchMessages(conversation.id);
+  //     } else {
+  //       toast.info('No one is online in random chat right now — try again in a moment');
+  //     }
+  //   } catch (err) {
+  //     toast.error(err?.response?.data?.error || 'Could not find a match right now');
+  //   } finally {
+  //     setRandomBusy(false);
+  //   }
+  // };
 
   // ---- Render ----
   if (loading) {
@@ -547,8 +547,8 @@ export default function Messages({ user = null }) {
             hasPinned={pinnedIds.length > 0}
             isEarner={isEarner}
             isPremium={isPremium}
-            onRandomChat={handleFindRandomMatch}
-            randomBusy={randomBusy}
+            // onRandomChat={handleFindRandomMatch}
+            // randomBusy={randomBusy}
           />
         )}
 

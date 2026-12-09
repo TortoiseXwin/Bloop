@@ -424,6 +424,21 @@
       "liveDeclined": "Request declined. Coins refunded.",
       "deleteText": "It will be removed from your gallery for good.",
       "deleteAction": "Delete"
+    },
+    "menu": {
+      "account": "Account",
+      "app": "App",
+      "transactions": "Transactions",
+      "recentCalls": "Recent calls",
+      "verification": "Verification",
+      "verifiedDesc": "Your profile shows a verified badge",
+      "unverifiedDesc": "Verify email & phone to view profiles",
+      "settings": "Settings & privacy",
+      "settingsDesc": "Privacy, blocked users, password, language",
+      "shareBloop": "Share Bloop",
+      "shareBloopTitle": "Join me on Bloop!",
+      "rate": "Rate us",
+      "contact": "Contact us"
     }
   },
   "earnings": {
@@ -434,21 +449,6 @@
   "verifyCard": {
     "title": "Verify your account",
     "sub": "Required to view other profiles"
-  },
-  "menu": {
-    "account": "Account",
-    "app": "App",
-    "transactions": "Transactions",
-    "recentCalls": "Recent calls",
-    "verification": "Verification",
-    "verifiedDesc": "Your profile shows a verified badge",
-    "unverifiedDesc": "Verify email & phone to view profiles",
-    "settings": "Settings & privacy",
-    "settingsDesc": "Privacy, blocked users, password, language",
-    "shareBloop": "Share Bloop",
-    "shareBloopTitle": "Join me on Bloop!",
-    "rate": "Rate us",
-    "contact": "Contact us"
   },
   "shared": {
     "goHome": "Go home",

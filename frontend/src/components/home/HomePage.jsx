@@ -833,7 +833,7 @@ function PromoCoinsBanner({ isGuest = false }) {
       return;
     }
     if (loading || claimed) return;
-    setClaimErr(null);
+    setCaimErr(null);
     setLoading(true);
     try {
       const res = await coinsAPI.earnDaily();

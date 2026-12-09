@@ -6,6 +6,7 @@
   flex-direction: column;
   height: calc(100dvh - 56px);
   max-width: 1120px;
+  width: 100%;
   margin: 0 auto;
   background: var(--bg-app);
   overflow: hidden;
@@ -37,6 +38,30 @@
   }
 }
 
+.inbox {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg-card);
+}
+
+@media (min-width: 769px) {
+  .inbox {
+    flex: 0 0 340px;
+    width: 340px;
+    border-right: 1px solid var(--border-subtle);
+  }
+}
+
+.inboxScroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
 .chatArea {
   flex: 1;
   min-width: 0;
@@ -45,6 +70,16 @@
   flex-direction: column;
   background: var(--bg-app);
   position: relative;
+}
+
+.thread {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 14px;
 }
 
 .noSelection {
