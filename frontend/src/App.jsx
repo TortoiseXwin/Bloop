@@ -270,6 +270,7 @@ function AppContent({ user, onLogout, onUserUpdate }) {
         location.pathname === '/announcements' ||
         location.pathname === '/random-video' ||
         location.pathname === '/random-audio';
+        //location.pathname === '/home';
 
     // Routes where MobileBottomBar renders in normal document flow (scrolls with content)
     // instead of pinned to the viewport – no reserved bottom padding needed there, since
@@ -281,6 +282,7 @@ function AppContent({ user, onLogout, onUserUpdate }) {
     // Routes where the right-side ad banner would be intrusive (calls, standby, feedback)
     const isNoBannerRoute =
         isNoNavRoute ||
+        location.pathname === '/home' ||
         location.pathname.startsWith('/call-connect') ||
         location.pathname.startsWith('/chat-queue') ||
         location.pathname.startsWith('/earner-standby') ||
@@ -367,8 +369,7 @@ function AppContent({ user, onLogout, onUserUpdate }) {
 
             {(!isNoNavRoute || hasDesktopNav) && <Navbar user={user} onLogout={onLogout} />}
             {!isMobile && !isDesktop && !isNoBannerRoute && <DesktopAdBanner user={user} />}
-            {!isNoBannerRoute && <VerificationBanner user={user} onUserUpdate={onUserUpdate} hasBottomBar={!isMobile && !isNoBottomBarRoute} />}
-
+            
             {/* Watermark – responsive, non-interactive */}
             <div aria-hidden style={{
                 position: 'fixed',

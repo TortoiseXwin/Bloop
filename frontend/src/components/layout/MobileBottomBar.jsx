@@ -37,6 +37,7 @@ export default function MobileBottomBar() {
   }, [location.pathname]);
 
   useEffect(() => {
+    setHidden(false);
     const handler = (e) => setHidden(e.detail);
     window.addEventListener('bloop:nav-hidden', handler);
     return () => window.removeEventListener('bloop:nav-hidden', handler);

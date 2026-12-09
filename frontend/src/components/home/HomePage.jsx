@@ -145,7 +145,7 @@ export default function HomePage({ user }) {
       const total = document.documentElement.scrollHeight;
       const atBottom = scrolled >= total - 60;
       setNearBottom(scrolled >= total - 120);
-      dispatch(atBottom);
+      dispatch( !isEarner && atBottom);
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     onScroll();
@@ -319,7 +319,7 @@ export default function HomePage({ user }) {
   );
 
   return (
-    <div className={s.page} style={{ ...(isEarner ? {} : { paddingBottom: nearBottom && !payerSearching ? 220 : 148 }), position: 'relative', zIndex: 1 }}>
+    <div className={s.page} style={{ ...(isEarner ? {} : { paddingBottom:  !payerSearching ? 220 : 148 }), position: 'relative', zIndex: 1 }}>
       <CommunityReminderSheet />
 
       {/* ── Waveform wallpaper canvas ── */}
@@ -404,7 +404,7 @@ export default function HomePage({ user }) {
       )}
 
       {/* Audio/Video/Chat bar – payer only, visible when scrolled to bottom */}
-      {!isEarner && nearBottom && !payerSearching && (
+      {!isEarner  && !payerSearching && (
         <HomeConnectBar
           onConnect={surface => navigate('/call-connect', { state: { autoConnect: surface, prefs } })}
           prefs={prefs}
@@ -950,7 +950,7 @@ function PromoCoinsBanner({ isGuest = false }) {
                   color: '#fff', fontSize: 12, fontWeight: 800, fontFamily: 'inherit', opacity: loading ? 0.65 : 1,
                   whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 5,
                 }}>
-                {loading ? <span>Claiming…</span> : <><span style={{ fontSize: 14 }}>🪙</span><span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>Claim 75 <CoinIcon size={13} /></span></>}
+                {loading ? <span>Claiming…</span> : <><span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>Claim 75 <CoinIcon size={17} /></span></>}
               </motion.button>
             </>
           )}
