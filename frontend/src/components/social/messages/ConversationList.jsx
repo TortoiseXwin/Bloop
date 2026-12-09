@@ -170,7 +170,7 @@ export default function ConversationList({
             )}
           </button>
           <button
-            onClick={() => { () => (onRandomChat ? onRandomChat() : navigate('/chat-with-strangers')) }}
+            onClick={() => (onRandomChat ? onRandomChat() : navigate('/chat-with-strangers')) }
             disabled={randomBusy}
             aria-label="Start a new chat"
             style={{

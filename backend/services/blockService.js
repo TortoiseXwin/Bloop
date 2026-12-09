@@ -118,6 +118,7 @@ function emitBlockChanged(io, blockerId, blockedId, blocked) {
 }
 
 module.exports = {
+  isValidUserId,
   getBlockedIds,
   getBlockedUuids: getBlockedIds,
   isBlockedEitherWay,

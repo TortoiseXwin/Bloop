@@ -840,6 +840,11 @@ export default function Navbar({ user, onLogout }) {
               <Link
                 key={link.path}
                 to={link.path}
+                onClick={() => {
+                  if(active && link.path === '/chat-with-strangers/messages'){
+                    window.dispatchEvent(new CustomEvent('bloop:messages-home'));
+                }
+                }}
                 title={t(link.labelKey)}
                 style={{
                   minHeight: 54,

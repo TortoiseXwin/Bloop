@@ -162,7 +162,7 @@ router.get('/conversations', authenticate, conversationsLimiter, async (req, res
             WHERE (c.user1_uuid = $1 OR c.user2_uuid = $1)
             AND (
                 (c.user1_uuid = u2.uuid AND u2.last_login IS NOT NULL) OR
-                (c.user2_uuid = $1 AND u1.last_login IS NOT NULL)
+                (c.user2_uuid = u2.uuid AND u1.last_login IS NOT NULL)
             )
             -- Blocked either way: the conversation disappears for both users
             AND NOT ((CASE WHEN c.user1_uuid = $1 THEN c.user2_uuid ELSE c.user1_uuid END)::text = ANY($2::text[]))

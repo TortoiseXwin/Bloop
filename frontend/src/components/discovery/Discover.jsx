@@ -1905,7 +1905,7 @@ export default function Discover({
   const handleStartChat = async (chatUser) => {
     let conversationId;
     try {
-      const res = await chatAPI.startConversation(chatUser.id);
+      const res = await messagesAPI.getOrCreateConversation(chatUser.id);
       conversationId = res.data.conversationId;
     } catch (err) {
       showToast(err.response?.data?.error || 'Failed to start chat. Try again', 'error');
@@ -1916,6 +1916,7 @@ export default function Discover({
         userId: chatUser.id,
         userName: chatUser.name,
         userProfile: {
+          id: chatUser.id,
           name: chatUser.name,
           profile_picture: chatUser.profile_picture || chatUser.avatar,
           gender: chatUser.gender,

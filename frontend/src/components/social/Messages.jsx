@@ -277,6 +277,7 @@ export default function Messages({ user = null }) {
   useEffect(() => {
     const incomingConversationId = location.state?.conversationId;
     if (!incomingConversationId) {
+      handledNavConversationIdRef.current = null;
       if (internalNavRef.current) {
         internalNavRef.current = false;
         return;
@@ -371,6 +372,14 @@ export default function Messages({ user = null }) {
     setSelectedConversation(null);
     setMessages([]);
   };
+
+  const handleBackRef = useRef(handleBack);
+  handleBackRef.current = handleBack;
+  useEffect(() => {
+    const onHome = () => handleBackRef.current();
+    window.addEventListener('bloop:messages-home', onHome);
+    return () => window.removeEventListener('bloop:messages-home', onHome);
+  }, []);
 
   const handleTogglePin = (convId, e) => {
     e.stopPropagation();
@@ -499,13 +508,12 @@ export default function Messages({ user = null }) {
       const res = await randomChatAPI.start();
       const convId = res.data?.conversationId;
       const list = convId ? await fetchConversations() : null;
-      const conversation = list ? find( c => sameConversationId(c.id, convId));
+      const conversation = list ?.find( c => sameConversationId(c.id, convId));
       if (conversation) {
-        await fetchConversations();
         setSelectedConversation(conversation);
         fetchMessages(conversation.id);
       } else {
-        toast.info('No one is online in random chat right now — try again in a moment');
+        toast.info('No one is available right now — try again in a moment');
       }
     } catch (err) {
       if(err?.response?.data?.code === 'NOT_PAYER') {
@@ -574,32 +582,41 @@ export default function Messages({ user = null }) {
                 <ChatHeader
                   conversation={selectedConversation}
                   isMobile={isMobile}
-                  isTyping={!!isOtherTyping}
+                  typing={!!isOtherTyping}
                   accent={partnerAccent}
-                  darkMode={darkMode}
                   onBack={handleBack}
-                  onViewProfile={() => navigate(`/profile/${selectedConversation.other_user_id}`)}
-                  onCall={handleCall}
                   onBlock={() => setBlockConfirmOpen(true)}
-                  audioMinCoins={CALL_THRESHOLDS.AUDIO_MIN}
-                  videoMinCoins={CALL_THRESHOLDS.VIDEO_MIN}
-                  isEarner={isEarner}
-                  isPremium={isPremium}
+                  // isTyping={!!isOtherTyping}
+                  // accent={partnerAccent}
+                  // darkMode={darkMode}
+                  // onBack={handleBack}
+                  // onViewProfile={() => navigate(`/profile/${selectedConversation.other_user_id}`)}
+                  // onCall={handleCall}
+                  // onBlock={() => setBlockConfirmOpen(true)}
+                  // audioMinCoins={CALL_THRESHOLDS.AUDIO_MIN}
+                  // videoMinCoins={CALL_THRESHOLDS.VIDEO_MIN}
+                  // isEarner={isEarner}
+                  // isPremium={isPremium}
                 />
 
                 <CautionNotice darkMode={darkMode} />
 
                 <MessageList
                   messages={messages}
-                  currentUser={currentUser}
-                  otherUser={{ name: selectedConversation.other_user_name, avatar: selectedConversation.other_user_avatar }}
+                  currentUserId={currentUser.uuid || currentUser.id}
+                  selectedConversation={selectedConversation}
                   accent={partnerAccent}
-                  isTyping={!!isOtherTyping}
-                  darkMode={darkMode}
-                  onReact={handleReact}
-                  onDelete={handleDeleteMessage}
-                  messagesEndRef={messagesEndRef}
-                  topNotice={<E2EEKeyNotice darkMode={darkMode} />}
+                  decrypt={decrypt}
+                  endRef={messagesEndRef}
+                  // currentUser={currentUser}
+                  // otherUser={{ name: selectedConversation.other_user_name, avatar: selectedConversation.other_user_avatar }}
+                  // accent={partnerAccent}
+                  // isTyping={!!isOtherTyping}
+                  // darkMode={darkMode}
+                  // onReact={handleReact}
+                  // onDelete={handleDeleteMessage}
+                  // messagesEndRef={messagesEndRef}
+                  // topNotice={<E2EEKeyNotice darkMode={darkMode} />}
                 />
 
                 {!isEarner && selectedConversation.vip_required && !selectedConversation.vip_unlocked && (
@@ -628,11 +645,19 @@ export default function Messages({ user = null }) {
 
                 <Composer
                   value={newMessage}
-                  onChange={handleTyping}
-                  onSubmit={handleSendMessage}
+                  onChange={(v) => handleTyping({ target: { value: v } })}
+                  onTyping={() => {}}
+                  onSend={handleSendMessage}
+                  onAudioCall={() => handlecall('audio')}
+                  onVideoCall={() => handleCall('video')}
                   darkMode={darkMode}
+                  msgCount={messages.length}
                   accent={partnerAccent}
-                  placeholder={`Message ${selectedConversation.other_user_name || ''}...`}
+                  // onChange={handleTyping}
+                  // onSubmit={handleSendMessage}
+                  // darkMode={darkMode}
+                  // accent={partnerAccent}
+                  // placeholder={`Message ${selectedConversation.other_user_name || ''}...`}
                 />
               </>
             )}
