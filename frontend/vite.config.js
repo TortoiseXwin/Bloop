@@ -18,8 +18,8 @@ export default defineConfig({
   server: {
     port: 3000,
     host: '0.0.0.0',
-    // Permit rotating ngrok free subdomains without allowing arbitrary hosts.
-    allowedHosts: ['.ngrok-free.dev'],
+    // Permit tunnel subdomains without allowing arbitrary hosts.
+    allowedHosts: ['.ngrok-free.dev', '.trycloudflare.com'],
     hmr: {
       clientPort: 3000,
     },
