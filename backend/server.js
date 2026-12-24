@@ -277,13 +277,14 @@ const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || 'http://localhost:3000,h
 
 function isCorsAllowed(origin) {
     if (!origin) return true;
+    if (process.env.NODE_ENV !== 'production') return true;
     if (ALLOWED_ORIGINS.includes(origin)) return true;
-    if (process.env.NODE_ENV !== 'production') {
-        console.log('[cors] blocked origin:', origin);
-        if (/^https?:\/\/(192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(:\d+)?$/.test(origin)) {
-            return true;
-        }
-    }
+    // if (process.env.NODE_ENV !== 'production') {
+    //     console.log('[cors] blocked origin:', origin);
+    //     if (/^https?:\/\/(192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(:\d+)?$/.test(origin)) {
+    //         return true;
+    //     }
+    // }
     return false;
 }
 

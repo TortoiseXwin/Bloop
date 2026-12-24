@@ -2,11 +2,11 @@ import React, { useState } from 'react';
 import { useCoins } from '../../context/CoinsContext';
 
 const PAY_PER_USE_FEATURES = [
-  { id: 'profile_boost', label: 'Profile Boost', coins: 20, emoji: '🚀', desc: '24-hour 3x profile visibility boost' },
-  { id: 'super_like', label: 'Super Like', coins: 5, emoji: '⭐', desc: 'Stand out with a super like' },
-  { id: 'incognito_browse', label: 'Incognito Browse', coins: 25, emoji: '🕵️', desc: 'Browse profiles invisibly for 24h' },
-  { id: 'see_who_liked', label: 'See Who Liked You', coins: 15, emoji: '👀', desc: 'Reveal all pending likes (one-time)' },
-  { id: 'read_receipt', label: 'Read Receipts (1 week)', coins: 10, emoji: '✓✓', desc: 'See when messages are read for 7 days' },
+  { id: 'profile_boost',    label: 'Profile Boost',          coins: 20, emoji: '🚀', desc: '24-hour 3x profile visibility boost' },
+  { id: 'see_who_liked',    label: 'See Who Liked You',      coins: 15, emoji: '👀', desc: 'Reveal all pending likes (one-time)' },
+  { id: 'super_like',       label: 'Super Like',             coins: 5,  emoji: '⭐', desc: 'Stand out with a super like' },
+  { id: 'read_receipt',     label: 'Read Receipts (1 week)', coins: 10, emoji: '✅', desc: 'See when messages are read for 7 days' },
+  { id: 'incognito_browse', label: 'Incognito Browse',       coins: 25, emoji: '🕵️', desc: 'Browse profiles invisibly for 24h' },
 ];
 
 /**
@@ -19,16 +19,13 @@ export default function PayPerUse({ onUnlocked }) {
   const [error, setError] = useState('');
 
   const handleUnlock = async (feature) => {
-    if (balance < feature.coins) {
-      setError(`Not enough coins. Need ${feature.coins} 🪙, you have ${balance}.`);
-      return;
-    }
+    if (balance < feature.coins) { setError(`Not enough coins. Need ${feature.coins}, you have ${balance}.`); return; }
     setUnlocking(feature.id);
     setError('');
     const ok = await spend(feature.coins, feature.id);
     if (ok) {
       setUnlocked(prev => ({ ...prev, [feature.id]: true }));
-      onUnlocked?.(feature.id);
+      onUnlocked?.(feature);
     } else {
       setError('Could not unlock. Try again.');
     }
@@ -79,7 +76,7 @@ export default function PayPerUse({ onUnlocked }) {
                 ? '✓ Active'
                 : unlocking === f.id
                   ? '...'
-                  : `${f.coins} 🪙`}
+                  : `🪙 ${f.coins}`}
             </button>
           </div>
         ))}

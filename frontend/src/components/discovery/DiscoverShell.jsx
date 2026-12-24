@@ -257,7 +257,7 @@ export default function DiscoverShell({ user }) {
       </div>
 
       {/* Both panes always mounted — CSS toggles visibility instantly */}
-      <div style={{ display: isMessages ? 'none' : 'block', flex: 1, minHeight: 0, overflowY: 'auto' }}>
+      <div style={{ display: isMessages ? 'none' : 'block', flex: 1, minHeight: 0, overflowY: 'auto' , paddingBottom: 'calc(72px +env(safe-area-inset-bottom, 0px))'}}>
         <Discover
           darkMode={darkMode}
           activeGender={activeGender} setActiveGender={setActiveGender}
