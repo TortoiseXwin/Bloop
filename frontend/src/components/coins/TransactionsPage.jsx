@@ -10,7 +10,7 @@ import {
 import CoinIcon from '../shared/CoinIcon';
 import { isEarnerGender } from '../../utils/genderAccent';
 
-/* ── Filter tabs ───────────────────────────────────────────── */
+/* ── Filter tabs ───────────────────────────────────────── */
 const FILTERS = [
   { key: 'all',      label: 'All'       },
   { key: 'purchase', label: 'Purchased' },
@@ -18,23 +18,23 @@ const FILTERS = [
   { key: 'spend',    label: 'Spent'     },
 ];
 
-/* ── Transaction type metadata ─────────────────────────────── */
+/* ── Transaction type metadata ─────────────────────────── */
 const TYPE_META = {
-  purchase:           { icon: ShoppingCart, color: '#8b5cf6', bg: 'rgba(139,92,246,0.1)', label: 'Coins Purchased',      positive: true  },
-  earn:               { icon: TrendingUp,   color: '#10b981', bg: 'rgba(16,185,129,0.1)', label: 'Coins Earned',         positive: true  },
-  daily_claim:        { icon: Gift,         color: '#f97316', bg: 'rgba(249,115,22,0.1)', label: 'Promo Coins',          positive: true  },
-  promo_daily_claim:  { icon: Gift,         color: '#f97316', bg: 'rgba(249,115,22,0.1)', label: 'Promo Coins',          positive: true  },
-  promo_expired:      { icon: Gift,         color: '#94a3b8', bg: 'rgba(148,163,184,0.1)', label: 'Promo Coins Expired', positive: false },
-  phone_verify_trial: { icon: Gift,         color: '#f97316', bg: 'rgba(249,115,22,0.1)', label: 'Promotional Coins',    positive: true  },
-  referral:           { icon: Users,        color: '#6366f1', bg: 'rgba(99,102,241,0.1)', label: 'Referral Bonus',       positive: true  },
-  refer:              { icon: Users,        color: '#6366f1', bg: 'rgba(99,102,241,0.1)', label: 'Referral Bonus',       positive: true  },
-  profile_complete:   { icon: Star,         color: '#f59e0b', bg: 'rgba(245,158,11,0.1)', label: 'Profile Bonus',        positive: true  },
-  profile:            { icon: Star,         color: '#f59e0b', bg: 'rgba(245,158,11,0.1)', label: 'Profile Bonus',        positive: true  },
-  comeback_reward:    { icon: TrendingUp,   color: '#10b981', bg: 'rgba(16,185,129,0.1)', label: 'Welcome Back',         positive: true  },
-  gift_received:      { icon: Gift,         color: '#10b981', bg: 'rgba(16,185,129,0.1)', label: 'Gift Received',        positive: true  },
-  spend:              { icon: Zap,          color: '#6366f1', bg: 'rgba(99,102,241,0.1)', label: 'Coins Spent',          positive: false },
-  gift_sent:          { icon: Gift,         color: '#ec4899', bg: 'rgba(236,72,153,0.1)', label: 'Gift Sent',            positive: false },
-  access:             { icon: Eye,          color: '#6366f1', bg: 'rgba(99,102,241,0.1)', label: 'Feature Access',       positive: false },
+  purchase:           { icon: ShoppingCart, color: '#8b5cf6', bg: 'rgba(139,92,246,0.1)',  label: 'Coins Purchased',     positive: true  },
+  earn:               { icon: TrendingUp,   color: '#10b981', bg: 'rgba(16,185,129,0.1)',  label: 'Coins Earned',        positive: true  },
+  daily_claim:        { icon: Gift, color: '#f97316', bg: 'rgba(249,115,22,0.1)', label: 'Promo Coins',         positive: true  },
+  promo_daily_claim:  { icon: Gift, color: '#f97316', bg: 'rgba(249,115,22,0.1)', label: 'Promo Coins',         positive: true  },
+  promo_expired:      { icon: Gift, color: '#94a3b8', bg: 'rgba(148,163,184,0.1)', label: 'Promo Coins Expired', positive: false },
+  phone_verify_trial: { icon: Gift, color: '#f97316', bg: 'rgba(249,115,22,0.1)', label: 'Promotional Coins', positive: true },
+  referral:           { icon: Users,        color: '#6366f1', bg: 'rgba(99,102,241,0.1)',  label: 'Referral Bonus',    positive: true  },
+  refer:              { icon: Users,        color: '#6366f1', bg: 'rgba(99,102,241,0.1)',  label: 'Referral Bonus',    positive: true  },
+  profile_complete:   { icon: Star,         color: '#f59e0b', bg: 'rgba(245,158,11,0.1)',  label: 'Profile Bonus',     positive: true  },
+  profile:            { icon: Star,         color: '#f59e0b', bg: 'rgba(245,158,11,0.1)',  label: 'Profile Bonus',     positive: true  },
+  comeback_reward:    { icon: TrendingUp,   color: '#10b981', bg: 'rgba(16,185,129,0.1)',  label: 'Welcome Back',      positive: true  },
+  gift_received:      { icon: Gift,         color: '#10b981', bg: 'rgba(16,185,129,0.1)',  label: 'Gift Received',     positive: true  },
+  spend:              { icon: Zap,          color: '#6366f1', bg: 'rgba(99,102,241,0.1)',  label: 'Coins Spent',       positive: false },
+  gift_sent:          { icon: Gift,         color: '#ec4899', bg: 'rgba(236,72,153,0.1)',  label: 'Gift Sent',         positive: false },
+  access:             { icon: Eye,          color: '#6366f1', bg: 'rgba(99,102,241,0.1)',  label: 'Feature Access',    positive: false },
 };
 
 function getMeta(type, change) {
@@ -45,7 +45,8 @@ function getMeta(type, change) {
   }
   return TYPE_META[type] || (change > 0
     ? { icon: ArrowUpRight,  color: '#10b981', bg: 'rgba(16,185,129,0.1)', label: type, positive: true  }
-    : { icon: ArrowDownLeft, color: '#ef4444', bg: 'rgba(239,68,68,0.1)',  label: type, positive: false });
+    : { icon: ArrowDownLeft, color: '#ef4444', bg: 'rgba(239,68,68,0.1)',  label: type, positive: false }
+  );
 }
 
 function filterCategory(txn) {
@@ -57,14 +58,14 @@ function filterCategory(txn) {
   return 'earn';
 }
 
-/* ── Date grouping helpers ─────────────────────────────────── */
+/* ── Date grouping helpers ─────────────────────────────── */
 function sectionLabel(dateStr) {
-  const d = new Date(dateStr);
+  const d   = new Date(dateStr);
   const now = new Date();
   const diff = Math.floor((now - d) / 86400000);
   if (diff === 0) return 'Today';
   if (diff === 1) return 'Yesterday';
-  if (diff < 7) return d.toLocaleDateString('en-IN', { weekday: 'long' });
+  if (diff < 7)  return d.toLocaleDateString('en-IN', { weekday: 'long' });
   if (diff < 365) return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
   return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 }
@@ -76,7 +77,7 @@ function groupByDate(txns) {
     if (!groups[key]) groups[key] = [];
     groups[key].push(txn);
   });
-  return Object.entries(groups).map(([_, items]) => ({
+  return Object.entries(groups).map(([key, items]) => ({
     label: sectionLabel(items[0].created_at || items[0].timestamp),
     items,
   }));
@@ -87,7 +88,7 @@ function formatTime(dateStr) {
   return new Date(dateStr).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
 }
 
-/* ── Empty state ───────────────────────────────────────────── */
+/* ── Empty state ───────────────────────────────────────── */
 function EmptyState({ filter, darkMode, t }) {
   const label = filter === 'all' ? 'transactions' : FILTERS.find(f => f.key === filter)?.label.toLowerCase() || 'transactions';
   return (
@@ -98,10 +99,10 @@ function EmptyState({ filter, darkMode, t }) {
       <div style={{
         width: 72, height: 72, borderRadius: 22,
         background: darkMode
-          ? 'linear-gradient(145deg, rgba(134,235,34,0.14), rgba(134,235,34,0.08), rgba(134,235,34,0.04))'
-          : 'linear-gradient(145deg, rgba(134,235,34,0.14), rgba(134,235,34,0.08), rgba(134,235,34,0.04))',
+          ? 'linear-gradient(145deg, rgba(134,235,34,0.14), rgba(134,235,34,0.07))'
+          : 'linear-gradient(145deg, rgba(134,235,34,0.08), rgba(134,235,34,0.04))',
         border: `1.5px solid ${darkMode ? 'rgba(134,235,34,0.26)' : 'rgba(134,235,34,0.18)'}`,
-        boxShadow: darkMode ? '0 6px 20px rgba(134,235,34,0.14)' : '0 6px 20px rgba(134,235,34,0.08)',
+        boxShadow: darkMode ? '0 8px 28px rgba(134,235,34,0.14)' : '0 6px 20px rgba(134,235,34,0.08)',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
       }}>
         <CoinIcon size={32} darkMode={darkMode} />
@@ -112,19 +113,20 @@ function EmptyState({ filter, darkMode, t }) {
       <div style={{ fontSize: 13, color: t.sub, lineHeight: 1.65, maxWidth: 260 }}>
         {filter === 'all'
           ? 'Your transaction history will appear here once you earn or spend coins.'
-          : `No ${label} to show. Start ${filter === 'earn' ? 'earning' : filter === 'spend' ? 'spending' : 'purchasing'} coins!`}
+          : `No ${label} to show. Start ${filter === 'earn' ? 'earning' : filter === 'spend' ? 'spending' : 'purchasing'} coins!`
+        }
       </div>
     </div>
   );
 }
 
-/* ── Transaction row ───────────────────────────────────────── */
+/* ── Transaction row ───────────────────────────────────── */
 function TxnRow({ txn, darkMode, t, isLast }) {
   const change = txn.change ?? txn.amount ?? 0;
-  const meta = getMeta(txn.reason, change);
-  const Icon = meta.icon;
-  const desc = txn.description || txn.reason?.replace(/_/g, ' ') || meta.label;
-  const time = formatTime(txn.created_at || txn.timestamp);
+  const meta   = getMeta(txn.reason, change);
+  const Icon   = meta.icon;
+  const desc   = txn.description || txn.reason?.replace(/_/g, ' ') || meta.label;
+  const time   = formatTime(txn.created_at || txn.timestamp);
   const afterBal = txn.balance_after;
 
   return (
@@ -164,7 +166,7 @@ function TxnRow({ txn, darkMode, t, isLast }) {
             <>
               <span style={{ fontSize: 10, color: t.muted }}>·</span>
               <span style={{ fontSize: 10, color: t.muted, fontWeight: 500 }}>
-                Bal: {afterBal.toLocaleString()}
+                Bal: {afterBal.toLocaleString()}c
               </span>
             </>
           )}
@@ -179,16 +181,16 @@ function TxnRow({ txn, darkMode, t, isLast }) {
         letterSpacing: '-0.02em',
       }}>
         {meta.positive ? '+' : ''}{change.toLocaleString()}
-        <span style={{ fontSize: 10, fontWeight: 600, marginLeft: 2, opacity: 0.65 }}>🪙</span>
+        <span style={{ fontSize: 10, fontWeight: 600, marginLeft: 2, opacity: 0.65 }}>c</span>
       </div>
     </div>
   );
 }
 
-/* ── Summary bar ───────────────────────────────────────────── */
+/* ── Summary bar ───────────────────────────────────────── */
 function SummaryBar({ txns, darkMode, t }) {
   const earned = txns.filter(tx => (tx.change ?? tx.amount ?? 0) > 0).reduce((s, tx) => s + (tx.change ?? tx.amount ?? 0), 0);
-  const spent = txns.filter(tx => (tx.change ?? tx.amount ?? 0) < 0).reduce((s, tx) => s + Math.abs(tx.change ?? tx.amount ?? 0), 0);
+  const spent  = txns.filter(tx => (tx.change ?? tx.amount ?? 0) < 0).reduce((s, tx) => s + Math.abs(tx.change ?? tx.amount ?? 0), 0);
   const purchases = txns.filter(tx => filterCategory(tx) === 'purchase').length;
 
   return (
@@ -196,8 +198,8 @@ function SummaryBar({ txns, darkMode, t }) {
       display: 'flex', gap: 8, padding: '14px 18px 6px', marginBottom: 2,
     }}>
       {[
-        { label: 'Earned',    value: `+${earned.toLocaleString()}`, color: '#16a34a', glow: 'rgba(22,163,74,0.22)',  bg: 'rgba(22,163,74,0.10)',  border: 'rgba(22,163,74,0.22)'  },
-        { label: 'Spent',     value: `-${spent.toLocaleString()}`,  color: '#dc2626', glow: 'rgba(220,38,38,0.18)',  bg: 'rgba(220,38,38,0.09)',  border: 'rgba(220,38,38,0.20)'  },
+        { label: 'Earned',    value: `+${earned.toLocaleString()}`, color: '#16a34a', glow: 'rgba(22,163,74,0.22)',  bg: 'rgba(22,163,74,0.10)',  border: 'rgba(22,163,74,0.22)' },
+        { label: 'Spent',     value: `-${spent.toLocaleString()}`,  color: '#dc2626', glow: 'rgba(220,38,38,0.18)',  bg: 'rgba(220,38,38,0.09)',  border: 'rgba(220,38,38,0.20)' },
         { label: 'Purchases', value: purchases.toString(),          color: '#8b5cf6', glow: 'rgba(139,92,246,0.20)', bg: 'rgba(139,92,246,0.09)', border: 'rgba(139,92,246,0.22)' },
       ].map(({ label, value, color, glow, bg, border }) => (
         <div key={label} style={{
@@ -216,7 +218,7 @@ function SummaryBar({ txns, darkMode, t }) {
   );
 }
 
-/* ── Razorpay receipt card ─────────────────────────────────── */
+/* ── Razorpay receipt card ─────────────────────────────── */
 function RzpReceiptCard({ txn, darkMode, t }) {
   const [open, setOpen] = useState(false);
   const fmt = (d) => d ? new Date(d).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
@@ -232,8 +234,8 @@ function RzpReceiptCard({ txn, darkMode, t }) {
       <button
         onClick={() => setOpen(o => !o)}
         style={{
-          width: '100%', padding: '13px 16px', display: 'flex', alignItems: 'center', gap: 12,
-          background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left',
+          width: '100%', display: 'flex', alignItems: 'center', gap: 12,
+          padding: '13px 16px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left',
         }}
       >
         <div style={{
@@ -250,15 +252,13 @@ function RzpReceiptCard({ txn, darkMode, t }) {
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-          <span style={{
-            fontSize: 10, fontWeight: 700, color: statusColor,
-            background: `${statusColor}18`, padding: '2px 8px', borderRadius: 999,
-          }}>
+          <span style={{ fontSize: 10, fontWeight: 700, color: statusColor, background: `${statusColor}18`, padding: '2px 8px', borderRadius: 999 }}>
             {txn.status === 'captured' ? 'Paid' : txn.status === 'created' ? 'Pending' : txn.status}
           </span>
           {open ? <ChevronUp size={15} color={t.sub} /> : <ChevronDown size={15} color={t.sub} />}
         </div>
       </button>
+
       {open && (
         <div style={{ padding: '0 16px 14px', borderTop: `1px solid ${t.border}` }}>
           {[
@@ -271,10 +271,7 @@ function RzpReceiptCard({ txn, darkMode, t }) {
             { label: 'Initiated', value: fmt(txn.createdAt) },
             { label: 'Completed', value: txn.completedAt ? fmt(txn.completedAt) : '—' },
           ].map(({ label, value, mono }) => (
-            <div key={label} style={{
-              display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start',
-              padding: '7px 0', borderBottom: `1px solid ${t.border}`,
-            }}>
+            <div key={label} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', padding: '7px 0', borderBottom: `1px solid ${t.border}` }}>
               <span style={{ fontSize: 11, color: t.sub, fontWeight: 500, flexShrink: 0, marginRight: 12 }}>{label}</span>
               <span style={{
                 fontSize: mono ? 10 : 11, fontWeight: 700, color: t.text, textAlign: 'right',
@@ -288,12 +285,12 @@ function RzpReceiptCard({ txn, darkMode, t }) {
   );
 }
 
-/* ── Main page ─────────────────────────────────────────────── */
+/* ── Main page ─────────────────────────────────────────── */
 const PAGE_SIZE = 30;
 
 export default function TransactionsPage() {
   const { darkMode } = useTheme();
-  const navigate = useNavigate();
+  const navigate     = useNavigate();
 
   // Payer guard — transactions history is earner-only
   const isEarner = (() => {
@@ -303,29 +300,29 @@ export default function TransactionsPage() {
     } catch { return false; }
   })();
 
-  const [txns, setTxns] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState('');
+  const [txns,         setTxns]         = useState([]);
+  const [loading,      setLoading]      = useState(true);
+  const [loadingMore,  setLoadingMore]  = useState(false);
+  const [error,        setError]        = useState('');
   const [activeFilter, setActiveFilter] = useState('all');
-  const [hasMore, setHasMore] = useState(false);
-  const [rzpTxns, setRzpTxns] = useState([]);
+  const [hasMore,      setHasMore]      = useState(false);
+  const [rzpTxns,      setRzpTxns]      = useState([]);
   const offsetRef = useRef(0);
 
   const t = darkMode ? {
-    bg: '#0f0f1a',
-    card: 'rgba(255,255,255,0.04)',
+    bg:     '#0f0f1a',
+    card:   'rgba(255,255,255,0.04)',
     border: 'rgba(255,255,255,0.08)',
-    text: '#f1f5f9',
-    sub: 'rgba(255,255,255,0.45)',
-    muted: 'rgba(255,255,255,0.25)',
+    text:   '#f1f5f9',
+    sub:    'rgba(255,255,255,0.45)',
+    muted:  'rgba(255,255,255,0.25)',
   } : {
-    bg: '#f8f9fc',
-    card: '#fff',
+    bg:     '#f8f9fc',
+    card:   '#fff',
     border: 'rgba(0,0,0,0.07)',
-    text: '#0f172a',
-    sub: '#64748b',
-    muted: '#94a3b8',
+    text:   '#0f172a',
+    sub:    '#64748b',
+    muted:  '#94a3b8',
   };
 
   const fetchTxns = useCallback(async (reset = false) => {
@@ -338,9 +335,9 @@ export default function TransactionsPage() {
     }
     setError('');
     try {
-      const res = await coinsAPI.getHistory(PAGE_SIZE, offsetRef.current);
+      const res  = await coinsAPI.getHistory(PAGE_SIZE, offsetRef.current);
       const data = res.data?.transactions || res.data || [];
-      const arr = Array.isArray(data) ? data : [];
+      const arr  = Array.isArray(data) ? data : [];
       setTxns(prev => reset ? arr : [...prev, ...arr]);
       offsetRef.current += arr.length;
       setHasMore(arr.length === PAGE_SIZE);
@@ -353,12 +350,12 @@ export default function TransactionsPage() {
   }, []);
 
   useEffect(() => {
-    if (isEarner) { navigate('/coins', { replace: true }); return; }
+    if (!isEarner) { navigate('/coins', { replace: true }); return; }
     fetchTxns(true);
-    paymentsAPI.razorpayHistory().then(r => setRzpTxns(r.data.transactions || [])).catch(() => {});
+    paymentsAPI.razorpayHistory().then(r => setRzpTxns(r.data?.transactions || [])).catch(() => {});
   }, [fetchTxns]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (isEarner) return null;
+  if (!isEarner) return null;
 
   /* Filter client-side */
   const filtered = txns.filter(tx => {
@@ -368,7 +365,7 @@ export default function TransactionsPage() {
 
   const grouped = groupByDate(filtered);
 
-  /* ── Skeleton loader ── */
+  /* Skeleton loader ── */
   const SkeletonRow = () => (
     <div style={{ display: 'flex', alignItems: 'center', gap: 13, padding: '13px 16px', borderBottom: `1px solid ${t.border}` }}>
       <div style={{ width: 42, height: 42, borderRadius: 13, background: darkMode ? 'rgba(255,255,255,0.07)' : '#eef0f5', flexShrink: 0, animation: 'txn-pulse 1.4s ease-in-out infinite' }} />
@@ -433,10 +430,13 @@ export default function TransactionsPage() {
       )}
 
       {/* ── Filter tabs ── */}
-      <div style={{ display: 'flex', gap: 6, padding: '12px 18px 4px', overflowX: 'auto', scrollbarWidth: 'none' }}>
+      <div style={{
+        display: 'flex', gap: 6, padding: '12px 18px 4px', overflowX: 'auto',
+        scrollbarWidth: 'none',
+      }}>
         {FILTERS.map(f => {
           const active = activeFilter === f.key;
-          const count = f.key === 'all' ? txns.length : txns.filter(tx => filterCategory(tx) === f.key).length;
+          const count  = f.key === 'all' ? txns.length : txns.filter(tx => filterCategory(tx) === f.key).length;
           return (
             <button
               key={f.key}
@@ -470,17 +470,14 @@ export default function TransactionsPage() {
 
       {/* ── Error ── */}
       {error && (
-        <div style={{
-          margin: '14px 18px', padding: '11px 14px', borderRadius: 12,
-          background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.18)',
-          color: '#b91c1c', fontSize: 13, fontWeight: 600,
-        }}>
+        <div style={{ margin: '14px 18px', padding: '11px 14px', borderRadius: 12, background: 'rgba(239,68,68,0.08)',
+          border: '1px solid rgba(239,68,68,0.18)', color: '#b91c1c', fontSize: 13, fontWeight: 600 }}>
           {error}
         </div>
       )}
 
       {/* ── Razorpay receipts (Purchased tab and All tab) ── */}
-      {!loading && (activeFilter === 'all' || activeFilter === 'purchase') && rzpTxns.length > 0 && (
+      {!loading && (activeFilter === 'purchase' || activeFilter === 'all') && rzpTxns.length > 0 && (
         <div style={{ padding: '14px 18px 0' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
             <Receipt size={13} color={t.muted} />
@@ -495,6 +492,7 @@ export default function TransactionsPage() {
 
       {/* ── Content ── */}
       <div style={{ padding: '12px 18px 0' }}>
+
         {loading ? (
           /* Skeleton */
           <div style={{
@@ -517,7 +515,9 @@ export default function TransactionsPage() {
           grouped.map(({ label, items }) => (
             <div key={label} style={{ marginBottom: 18 }}>
               {/* Date section header */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 9 }}>
+              <div style={{
+                display: 'flex', alignItems: 'center', gap: 8, marginBottom: 9,
+              }}>
                 <span style={{
                   fontSize: 11, fontWeight: 800, color: t.muted,
                   textTransform: 'uppercase', letterSpacing: '0.09em', whiteSpace: 'nowrap',
@@ -567,11 +567,8 @@ export default function TransactionsPage() {
           >
             {loadingMore ? (
               <>
-                <span style={{
-                  width: 14, height: 14, borderRadius: '50%',
-                  border: '2px solid rgba(99,102,241,0.3)', borderTopColor: '#6366f1',
-                  display: 'inline-block', animation: 'txn-spin 0.7s linear infinite',
-                }} />
+                <span style={{ width: 14, height: 14, borderRadius: '50%', border: '2px solid rgba(99,102,241,0.3)',
+                  borderTopColor: '#6366f1', display: 'inline-block', animation: 'txn-spin 0.7s linear infinite' }} />
                 Loading…
               </>
             ) : (
@@ -590,7 +587,7 @@ export default function TransactionsPage() {
               color: '#fff', fontSize: 14, fontWeight: 800,
               cursor: 'pointer', fontFamily: 'var(--font-heading)',
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-              marginTop: 16, letterSpacing: '0.2px',
+              marginTop: 16, letterSpacing: '-0.2px',
               boxShadow: '0 4px 20px rgba(99,102,241,0.35), inset 0 1px 0 rgba(255,255,255,0.15)',
             }}
           >
@@ -598,12 +595,13 @@ export default function TransactionsPage() {
             Top Up Coins
           </button>
         )}
+
       </div>
 
       <style>{`
-        @keyframes txn-spin  { to { transform: rotate(360deg); } }
-        @keyframes txn-pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.45; } }
-        ::-webkit-scrollbar  { display: none; }
+        @keyframes txn-spin        { to { transform: rotate(360deg); } }
+        @keyframes txn-pulse       { 0%,100% { opacity: 1; } 50% { opacity: 0.45; } }
+        ::-webkit-scrollbar        { display: none; }
       `}</style>
     </div>
   );
