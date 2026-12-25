@@ -19,7 +19,7 @@ export default defineConfig({
     port: 3000,
     host: '0.0.0.0',
     // Permit tunnel subdomains without allowing arbitrary hosts.
-    allowedHosts: ['.ngrok-free.dev', '.trycloudflare.com'],
+    allowedHosts: ['.ngrok-free.dev', '.trycloudflare.com', '.hellofrnd.com'],
     hmr: {
       clientPort: 3000,
     },

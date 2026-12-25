@@ -188,7 +188,7 @@ h1, h2, h3, h4, h5, h6,
 }
 
 [data-theme="light"] body {
-  background: linear-gradient(135deg, rgba(240, 248, 255, 0.95) 0%, rgba(255, 240, 250, 0.95) 100%), url('https://images.unsplash.com/photo-1511632765486-a01980e01a18?w=1600&q=80') center/cover no-repeat fixed;
+  background: linear-gradient(135deg,#f0f8ff 0%, #fff0fa 100%);
 }
 
 #root {

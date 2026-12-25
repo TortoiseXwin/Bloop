@@ -99,7 +99,7 @@ function Card({ T, children, style }) {
 }
 
 function Label({ T, children, style }) {
-  return <p style={{ margin: 0, fontSize: 10, fontWeight: 800, letterSpacing: '1.1em', textTransform: 'uppercase', color: T.sub, ...style }}>{children}</p>;
+  return <p style={{ margin: 0, fontSize: 10, fontWeight: 800, letterSpacing: '.1em', textTransform: 'uppercase', color: T.sub, ...style }}>{children}</p>;
 }
 
 function StatTile({ T, label, value, color, icon, size = 15, pad = '12px 8px' }) {
