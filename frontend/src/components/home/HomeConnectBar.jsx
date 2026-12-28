@@ -216,7 +216,7 @@ function ChipDrop({ field, prefs, onPick, onClose, darkMode, barRef }) {
   );
 }
 
-export default function HomeConnectBar({ onConnect, prefs, onChangePrefs, onOpenPrefsModal, darkMode }) {
+export default function HomeConnectBar({ onConnect, prefs, onChangePrefs, onOpenPrefsModal, darkMode,showButtons = true }) {
   const { totalBalance: balance } = useCoins();
   const [gate, setGate] = useState(null);
   const [openDrop, setOpenDrop] = useState(null);
@@ -309,7 +309,7 @@ export default function HomeConnectBar({ onConnect, prefs, onChangePrefs, onOpen
         transition={{ type: 'spring', stiffness: 380, damping: 30 }}
         style={{
           position: 'fixed',
-          bottom: 'env(safe-area-inset-bottom, 0px)',
+          bottom: showButtons ? 'env(safe-area-inset-bottom, 0px)' : 'calc(68px + env(safe-area-inset-bottom, 0px))',
           left: 0,
           right: 0,
           zIndex: 1001,
@@ -412,7 +412,7 @@ export default function HomeConnectBar({ onConnect, prefs, onChangePrefs, onOpen
           </div>
         )}
 
-        <div
+        {showButtons && <div
           style={{
             pointerEvents: 'auto',
             background: barBgBottom,
@@ -507,7 +507,7 @@ export default function HomeConnectBar({ onConnect, prefs, onChangePrefs, onOpen
               </motion.button>
             ))}
           </div>
-        </div>
+        </div>}
       </motion.div>
 
       {hasPrefs && (

@@ -72,8 +72,10 @@ export default function MobileBottomBar() {
   }, [location.pathname]);
 
   const hideForCalls = false;
+  //const scrollableNav =
+  //  location.pathname === '/earner-standby' || (isEarner && location.pathname === '/call-connect');
   const scrollableNav =
-    location.pathname === '/earner-standby' || (isEarner && location.pathname === '/call-connect');
+    location.pathname === '/earner-standby' ;
 
   const TABS = [
     { key: 'calls', path: '/call-connect', labelKey: 'nav.calls', icon: icons.calls },
@@ -156,13 +158,13 @@ export default function MobileBottomBar() {
     borderTop: '1px solid var(--border-color)',
     backdropFilter: 'blur(24px)',
     WebkitBackdropFilter: 'blur(24px)',
-    display: scrollableNav && (hidden || hideForCalls) ? 'none' : 'flex',
+    display:  (hidden || hideForCalls) ? 'none' : 'flex',
     alignItems: 'stretch',
     height: 68,
     paddingBottom: 'env(safe-area-inset-bottom)',
-    boxShadow: '0 1px 0 rgba(0,0,0,0.12), 0 -4px 16px rgba(0,0,0,0.08)',
-    transform: scrollableNav && (hidden || hideForCalls) ? 'translateY(100%)' : 'translateY(0)',
-    transition: 'transform 0.28s cubic-bezier(0.4,0,0.2,1)',
+    boxShadow: '0 -1px 0 rgba(0,0,0,0.12), 0 -4px 16px rgba(0,0,0,0.08)',
+    // transform: scrollableNav && (hidden || hideForCalls) ? 'translateY(100%)' : 'translateY(0)',
+    // transition: 'transform 0.28s cubic-bezier(0.4,0,0.2,1)',
     pointerEvents: hidden || hideForCalls ? 'none' : 'auto',
   };
 

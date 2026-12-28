@@ -143,9 +143,10 @@ export default function HomePage({ user }) {
     const onScroll = () => {
       const scrolled = window.scrollY + window.innerHeight;
       const total = document.documentElement.scrollHeight;
-      const atBottom = scrolled >= total - 60;
-      setNearBottom(scrolled >= total - 120);
-      dispatch( !isEarner && atBottom);
+      const isScrollable = total > window.innerHeight + 80;
+      const nearBtm = scrolled >= total - 120;
+      setNearBottom(nearBtm);
+      dispatch( !isEarner && nearBtm);
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     onScroll();
@@ -411,6 +412,7 @@ export default function HomePage({ user }) {
           onChangePrefs={p => { localStorage.setItem('matchPrefs', JSON.stringify(p)); setPrefs(p); }}
           onOpenPrefsModal={() => setShowPrefsModal(true)}
           darkMode={darkMode}
+          showButtons={nearBottom}
         />
       )}
 

@@ -772,7 +772,7 @@ export default function EarnerSearchPanel({ embedded = false }) {
 
   const frame = (
     <div onPointerDown={() => setKick(k => k + 1)} className={embedded ? undefined : 'esp-frame'}
-      style={{ position: 'relative', width: '100%', background: c.bg, color: c.ink, fontFamily: 'inherit', WebkitFontSmoothing: 'antialiased' }}>
+      style={{ position: 'relative', width: '100%', background: c.bg, color: c.ink, fontFamily: 'inherit', WebkitFontSmoothing: 'antialiased' , paddingBottom: embedded ? 'calc(68px + env(safe-area-inset-bottom))' : undefined   }}>
       <style>{`
         .esp-frame { min-height: 100dvh; }
         @media (max-width: 859px) { .esp-frame { min-height: calc(100dvh - 68px); } }
@@ -988,7 +988,7 @@ export default function EarnerSearchPanel({ embedded = false }) {
 
           {/* Actions */}
           {!ringing && (
-            <footer style={{ position: 'sticky', bottom: 0, zIndex: 10, background: c.glass, backdropFilter: 'blur(14px)',
+            <footer style={{ position: 'sticky', bottom: embedded ? 'calc(env(safe-area-inset-bottom, 0px) + 68px)' : 0, zIndex: 10, background: c.glass, backdropFilter: 'blur(14px)',
               WebkitBackdropFilter: 'blur(14px)', borderTop: `1px solid ${c.line}`, padding: '8px 16px calc(env(safe-area-inset-bottom, 0px) + 8px)' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, maxWidth: 480, margin: '0 auto' }}>
                 {setup ? (
