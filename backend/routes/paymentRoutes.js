@@ -493,7 +493,9 @@ router.get('/coins/packs', (req, res) => {
 
 // POST /api/payments/coins/razorpay/create-order
 router.post('/coins/razorpay/create-order', authenticate, guestGuard, coinPayLimiter, async (req, res) => {
-  if (!process.env.RAZORPAY_KEY_ID) return res.status(503).json({ error: 'Razorpay not configured' });
+  const keyId = process.env.RAZORPAY_KEY_ID?.trim();
+  const keySecret = process.env.RAZORPAY_KEY_SECRET?.trim();
+  if (!keyId || !keySecret) return res.status(503).json({ error: 'Razorpay not configured' });
 
   const { packId } = req.body;
   const pack = Object.hasOwn(COIN_PACKS, packId) ? COIN_PACKS[packId] : null;
@@ -501,7 +503,7 @@ router.post('/coins/razorpay/create-order', authenticate, guestGuard, coinPayLim
 
   try {
     const Razorpay = require('razorpay');
-    const razorpay = new Razorpay({ key_id: process.env.RAZORPAY_KEY_ID, key_secret: process.env.RAZORPAY_KEY_SECRET });
+    const razorpay = new Razorpay({ key_id: keyId, key_secret: keySecret });
     const { nanoid } = require('nanoid');
 
     const order = await razorpay.orders.create({
@@ -519,8 +521,12 @@ router.post('/coins/razorpay/create-order', authenticate, guestGuard, coinPayLim
       [req.user.id, order.id, packId, pack.label, (pack.inr / 100).toFixed(2), pack.coins + (pack.bonus || 0)]
     );
 
-    res.json({ orderId: order.id, keyId: process.env.RAZORPAY_KEY_ID, amount: pack.inr, currency: 'INR', packId, label: pack.label });
+    res.json({ orderId: order.id, keyId, amount: pack.inr, currency: 'INR', packId, label: pack.label });
   } catch (err) {
+    if (Number(err?.statusCode) === 401) {
+      console.error('Coin order create error: Razorpay rejected the configured credentials (HTTP 401).');
+      return res.status(503).json({ error: 'Payment gateway credentials are invalid or mismatched. Please contact support.' });
+    }
     console.error('Coin order create error:', err);
     res.status(500).json({ error: 'Failed to create order' });
   }

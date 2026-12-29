@@ -46,6 +46,7 @@ if (process.env.NODE_ENV === 'production') {
     if (!process.env.FRONTEND_URL) _PROD_PROBLEMS.push('FRONTEND_URL is required (email links and OAuth redirects would point at localhost)');
     if (process.env.ALLOW_MISSING_SECRETS !== '1') {
         if (process.env.RAZORPAY_KEY_ID) {
+            if (!process.env.RAZORPAY_KEY_SECRET) _PROD_PROBLEMS.push('RAZORPAY_KEY_SECRET is required when RAZORPAY_KEY_ID is set');
             for (const k of ['RAZORPAY_WEBHOOK_SECRET', 'RAZORPAY_PAYOUT_WEBHOOK_SECRET']) {
                 if (!process.env[k]) _PROD_PROBLEMS.push(`${k} is required when RAZORPAY_KEY_ID is set`);
             }
