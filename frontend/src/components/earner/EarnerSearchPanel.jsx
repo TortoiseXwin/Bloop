@@ -719,11 +719,13 @@ export default function EarnerSearchPanel({ embedded = false }) {
   // Start matching fills with colour as the setup countdown runs; when it's full, matching starts.
   const startFilling = countdown != null && draftOn && !starting;
   const startFillPct = startFilling
-    ? Math.min(100, ((SETUP_SECS - countdown + 1) / SETUP_SECS) * 100)
+    ? Math.min(100, ((SETUP_SECS - countdown) / SETUP_SECS) * 100)
     : (countdown == null && draftOn ? 100 : 0);
   const startBtn = {
     ...btn, height: 50, flex: 1, minWidth: 0, maxWidth: 280, padding: '0 22px', fontSize: 14, fontWeight: 700,
-    border: '1.5px solid rgba(244,63,94,0.28)', background: 'rgba(244,63,94,0.08)', color: '#e11d48',
+    border: '1.5px solid rgba(244,63,94,0.28)', background: 'rgba(244,63,94,0.08)',
+    color: startFillPct> 0 ? '#fff' : '#e11d48',
+    position: 'relative', overflow: 'hidden',
     boxShadow: 'none',
   };
 
@@ -987,9 +989,9 @@ export default function EarnerSearchPanel({ embedded = false }) {
                     <button className="esp-act" onClick={start} disabled={!draftOn || starting || av.saving} style={startBtn}>
                       <span aria-hidden style={{
                         position: 'absolute', top: 0, bottom: 0, left: 0, width: `${startFillPct}%`,
-                        background: 'linear-gradient(135deg, #4ade80 0%, #22c55e 55%, #16a34a 100%)',
+                        background: 'linear-gradient(90deg, #059669 0%, #34d399 100%)',
                         boxShadow: startFillPct > 0 && startFillPct < 100 ? '6px 0 18px rgba(74,222,128,0.55)' : 'none',
-                        transition: startFilling ? 'width linear' : 'width 0.3s ease',
+                        transition: startFilling ? 'width 1s linear' : 'width 0.3s ease',
                       }} />
                       <span style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 10 }}>
                         <span style={{ width: 30, height: 30, borderRadius: '50%', background: 'rgba(255,255,255,0.22)', display: 'grid', placeItems: 'center', flexShrink: 0 }}>

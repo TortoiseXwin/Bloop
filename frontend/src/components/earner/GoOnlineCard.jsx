@@ -106,7 +106,6 @@ export default function GoOnlineCard({ user, className, style }) {
                     : `${boosted ? 'hpGoBoostPulse' : 'hpGoLivePulse'} 2.2s ease-in-out infinite`,
                   boxShadow: '0 2px 8px rgba(220,38,38,0.35)',
                   border: '1px solid rgba(220,38,38,0.25)',
-                  pointerEvents: 'none',
                 }}
               >
                 {av.saving ? 'Starting…' : 'Go Online Now'}

@@ -297,6 +297,7 @@ router.get('/', authenticate, async (req, res) => {
                     language, languages, avatar_key, voice_intro_url, voice_intro_duration_sec,
                     sound_enabled, onboarding_complete, opener_message,
                     email_verified, phone_verified, earner_tier, is_earner, language_flexible,
+                    audio_available, video_available, chat_available, 
                     match_mood, match_purpose, naughty_mode, name_changed_at, last_reminded_at,
                     (password_hash IS NOT NULL) AS has_password,
                     COALESCE(like_count, 0)::int AS likes_count,
