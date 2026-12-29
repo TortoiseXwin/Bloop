@@ -20,7 +20,7 @@ async function getVerification(pgPool, userUuid) {
                   AND cs.caller_uuid <> COALESCE(cs.receiver_uuid, cs.caller_uuid)
                   AND NOT EXISTS (
                     SELECT 1 FROM users p
-                    LEFT JOIN referral_codes prc ON prc.code = p.preferred_by_code
+                    LEFT JOIN referral_codes prc ON prc.code = p.referred_by_code
                     LEFT JOIN referral_codes erc ON erc.code = u.referred_by_code
                     WHERE p.uuid = CASE WHEN cs.receiver_uuid = u.uuid THEN cs.caller_uuid ELSE cs.receiver_uuid END
                       AND (prc.owner_uuid = u.uuid OR erc.owner_uuid = p.uuid))

@@ -11,7 +11,7 @@ router.get('/', (_req, res) => {
   res.send(HTML);
 });
 
-const HTML = `<!DOCTYPE html>
+const HTML = String.raw`<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -1103,7 +1103,7 @@ function promptReason(title, desc, label, btnClass, opts, onConfirm) {
   btn.onclick = () => {
     const r = document.getElementById('modal-reason').value.trim();
     if (r.length < 3) { toast('Please enter a reason (min 3 characters)', 'red'); return; }
-    const checked = opts.checkbox ? Boolean(document.getElementById('modal-check')?.checked) : false;
+    const checked = opts.checkbox ? Boolean((document.getElementById('modal-check') || {}).checked) : false;
     onConfirm(r, checked);
   };
   document.getElementById('modal-overlay').classList.add('open');
@@ -1116,11 +1116,24 @@ function closeDrawer() {
 function getPage(key) { return state.pages[key] || 1; }
 function renderPager(elId, key, page, total, limit, reload) {
   const totalPages = Math.max(1, Math.ceil(total / limit));
+  const currentPage = Math.min(Math.max(1, Number(page) || 1), totalPages);
+  state.pages[key] = currentPage;
   const el = document.getElementById(elId);
   el.innerHTML = '<span>Showing ' + fmt(total) + ' total</span><div class="spacer"></div>'
-    + '<button class="btn btn-sm" ' + (page <= 1 ? 'disabled' : '') + ' onclick="state.pages[\'' + key + '\']=' + (page-1) + ';(' + reload.name + ')()">← Prev</button>'
-    + '<span>Page ' + page + ' of ' + totalPages + '</span>'
-    + '<button class="btn btn-sm" ' + (page >= totalPages ? 'disabled' : '') + ' onclick="state.pages[\'' + key + '\']=' + (page+1) + ';(' + reload.name + ')()">Next →</button>';
+    + '<button class="btn btn-sm" data-page-action="prev" ' + (currentPage <= 1 ? 'disabled' : '') + '>← Prev</button>'
+    + '<span>Page ' + currentPage + ' of ' + totalPages + '</span>'
+    + '<button class="btn btn-sm" data-page-action="next" ' + (currentPage >= totalPages ? 'disabled' : '') + '>Next →</button>';
+
+  el.querySelector('[data-page-action="prev"]').addEventListener('click', () => {
+    if (currentPage <= 1) return;
+    state.pages[key] = currentPage - 1;
+    reload();
+  });
+  el.querySelector('[data-page-action="next"]').addEventListener('click', () => {
+    if (currentPage >= totalPages) return;
+    state.pages[key] = currentPage + 1;
+    reload();
+  });
 }
 function showAlert(id, msg, type = 'red') {
   const area = document.getElementById('alert-area');
@@ -1330,8 +1343,8 @@ function loadUsers() {
       const stCls = u.status === 'active' ? 'badge-green' : u.status === 'suspended' ? 'badge-yellow' : 'badge-red';
       const roleCls = u.role === 'admin' ? 'badge-purple' : u.role === 'earner' ? 'badge-blue' : 'badge-gray';
       const banBtn = u.status === 'banned'
-        ? '<button class="btn btn-sm btn-success" onclick="unbanUser(\'' + u.id + '\')">Unban</button>'
-        : '<button class="btn btn-sm btn-danger" onclick="banUser(\'' + u.id + '\',\'' + esc(u.name || u.email) + '\')">Ban</button>';
+        ? '<button class="btn btn-sm btn-success" data-user-action="unban" data-user-id="' + esc(u.id) + '">Unban</button>'
+        : '<button class="btn btn-sm btn-danger" data-user-action="ban" data-user-id="' + esc(u.id) + '" data-user-name="' + esc(u.name || u.email || '') + '">Ban</button>';
       return '<tr>'
         + '<td><div style="font-weight:600">' + esc(u.name || 'Unnamed') + '</div><div style="font-size:11.5px;color:var(--muted)">' + esc(u.email || u.phone || u.id) + '</div></td>'
         + '<td><span class="badge ' + roleCls + '">' + esc(u.role) + '</span></td>'
@@ -1340,12 +1353,27 @@ function loadUsers() {
         + '<td>' + fmt(u.total_calls) + '</td>'
         + '<td style="color:var(--muted);font-size:12px">' + ts(u.created_at) + '</td>'
         + '<td><div class="btn-row">'
-        + '<button class="btn btn-sm" onclick="openUserDrawer(\'' + u.id + '\')">View</button>'
+        + '<button class="btn btn-sm" data-user-action="view" data-user-id="' + esc(u.id) + '">View</button>'
         + banBtn
         + '</div></td></tr>';
     }).join('');
+    bindUserModerationActions(tbody);
     renderPager('u-pager', 'u', getPage('u'), d.total || 0, 25, loadUsers);
   }).catch(e => toast(e.message, 'red'));
+}
+
+function bindUserModerationActions(container) {
+  container.querySelectorAll('[data-user-action]').forEach(button => {
+    button.addEventListener('click', () => {
+      if (button.dataset.userAction === 'view') {
+        openUserDrawer(button.dataset.userId);
+      } else if (button.dataset.userAction === 'unban') {
+        unbanUser(button.dataset.userId);
+      } else {
+        banUser(button.dataset.userId, button.dataset.userName);
+      }
+    });
+  });
 }
 
 function openUserDrawer(id) {
@@ -1376,8 +1404,11 @@ function openUserDrawer(id) {
       + '<div style="display:flex;gap:8px"><input id="dr-coins" type="number" placeholder="+100 or -50" style="flex:1">'
       + '<button class="btn btn-sm" onclick="adjustCoins(\'' + u.id + '\')">Apply</button></div></div>'
       + '<div style="display:flex;gap:8px;flex-wrap:wrap">'
-      + (u.status !== 'banned' ? '<button class="btn btn-danger btn-sm" onclick="banUser(\'' + u.id + '\',\'' + esc(u.name || u.email) + '\')">Ban User</button>' : '<button class="btn btn-success btn-sm" onclick="unbanUser(\'' + u.id + '\')">Unban User</button>')
+      + (u.status !== 'banned'
+        ? '<button class="btn btn-danger btn-sm" data-user-action="ban" data-user-id="' + esc(u.id) + '" data-user-name="' + esc(u.name || u.email || '') + '">Ban User</button>'
+        : '<button class="btn btn-success btn-sm" data-user-action="unban" data-user-id="' + esc(u.id) + '">Unban User</button>')
       + '</div>';
+    bindUserModerationActions(document.getElementById('drawer-body'));
   }).catch(e => { document.getElementById('drawer-body').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
 }
 

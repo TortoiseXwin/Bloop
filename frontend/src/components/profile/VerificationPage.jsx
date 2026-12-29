@@ -127,6 +127,10 @@ export default function VerificationPage({ user, onUserUpdate }) {
       ? { key: 'calls', icon: <TrendingUp size={16} />, label: t('verifyPage.unlockCalls') }
       : { key: 'trust', icon: <ShieldCheck size={16} />, label: t('verifyPage.unlockTrust') },
   ];
+  
+  const stepBadge = (done) => (done
+  ? <span className={`${styles.pill} ${styles.pillDone}`}>{t('verifyPage.done')}</span>
+  : <span className={`${styles.pill} ${styles.pillRequired}`}>{t('verifyPage.required')}</span>);
 
   let hero;
   if (allDone) {
@@ -171,15 +175,115 @@ export default function VerificationPage({ user, onUserUpdate }) {
   return (
     <div className={pstyles.page} style={{ '--accent': accent, '--accent-rgb': accentRgb }}>
       <header className={styles.topBar}>
-        <button type="button" className={styles.backBtn} onClick={goBack} aria-label={t('common.back')}>
-          <ArrowLeft size={18} />
+        <button type="button" className={styles.backBtn} onClick={goBack} aria-label={t('verifyPage.back')}>
+          <ArrowLeft size={18} aria-hidden="true" />
         </button>
         <h1 className={styles.topTitle}>{t('verifyPage.title')}</h1>
       </header>
 
       {hero}
 
-      {/* Note: Lines 171+ of VerificationPage.jsx were cut off in the provided PDF */}
+      <section className={`${pstyles.card} ${pstyles.cardPad}`}>
+        {allDone && <h2 className={styles.sectionLabel}>{t('verifyPage.details')}</h2>}
+        <ol className={styles.steps}>
+          <Step
+            n={1}
+            done={contactVerified}
+            title={t('verifyPage.contactTitle')}
+            sub={contactVerified ? t('verifyPage.contactDone') : t('verifyPage.contactSub')}
+            badge={stepBadge(contactVerified)}
+          >
+            <div className={styles.options}>
+              <ContactRow
+                icon={<Phone size={18} />}
+                label={t('verifyPage.phone')}
+                desc={contactVerified && !phoneVerified ? t('verifyPage.optionalBackup') : t('verifyPage.phoneDesc')}
+                done={phoneVerified}
+              >
+                <button type="button" className={actionClass} onClick={() => setShowPhoneModal(true)}>
+                  {t('verifyPage.phoneAction')}
+                </button>
+              </ContactRow>
+
+              {!contactVerified && <div className={styles.orDivider}>{t('verifyPage.or')}</div>}
+
+              <ContactRow
+                icon={<Mail size={18} />}
+                label={t('verifyPage.email')}
+                desc={contactVerified && !emailVerified ? t('verifyPage.optionalBackup') : t('verifyPage.emailDesc')}
+                done={emailVerified}
+              >
+                <button type="button" className={actionClass} onClick={handleSendEmail} disabled={emailLoading || emailCooldown > 0}>
+                  {emailActionLabel}
+                </button>
+              </ContactRow>
+
+              {emailVerified && (emailSent || emailError || devLink) && (
+                <div className={styles.notes}>
+                  {emailSent && (
+                    <p className={styles.noteOk}>
+                      {maskedEmail ? t('verifyPage.emailSentTo', { email: maskedEmail }) : t('verifyPage.emailSent')}
+                    </p>
+                  )}
+                  {emailError && <p role="alert" className={styles.noteErr}>{emailError}</p>}
+                  {devLink && (
+                    <p className={styles.noteDev}>
+                      {t('verifyPage.devLink')} <a href={devLink}>{t('verifyPage.devLinkOpen')}</a>
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          </Step>
+
+          {isEarner && (
+            <Step
+              n={2}
+              done={genderVerified}
+              title={t('verifyPage.genderTitle')}
+              sub={genderVerified
+                ? t('verifyPage.genderDone')
+                : t('verifyPage.genderSub', { required: callsRequired, min: calls?.min_minutes || 10 })}
+              badge={genderVerified ? stepBadge(true) : null}
+            >
+              <div
+                className={styles.dots}
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={callsRequired}
+                aria-valuenow={callsDone}
+                aria-label={t('verifyPage.genderProgress', { done: callsDone, required: callsRequired })}
+              >
+                {Array.from({ length: callsRequired }, (_, i) => (
+                  <span key={i} className={`${styles.dot} ${i < callsDone ? styles.dotOn : ''}`} />
+                ))}
+              </div>
+              <p className={styles.dotsLabel}>{t('verifyPage.genderProgress', { done: callsDone, required: callsRequired })}</p>
+              {!genderVerified && (
+                <button type="button" className={styles.actionBtn} onClick={() => navigate('/home')}>
+                  <PhoneCall size={15} aria-hidden="true" /> {t('verifyPage.genderAction')}
+                </button>
+              )}
+            </Step>
+          )}
+        </ol>
+      </section>
+
+      <p className={styles.privacy}>
+        <LockKeyhole size={14} aria-hidden="true" /> {t('verifyPage.privacy')}
+      </p>
+
+      {showPhoneModal && (
+        <PhoneOtpModal
+          user={user}
+          onClose={() => setShowPhoneModal(false)}
+          onVerified={() => {
+            setShowPhoneModal(false);
+            refresh();
+            void refreshUser();
+          }}
+        />
+      )}
     </div>
   );
 }

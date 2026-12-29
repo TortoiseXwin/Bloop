@@ -2051,7 +2051,7 @@ router.post('/login/phone/verify', async (req, res) => {
 
 router.get('/verification-status', authenticate, async (req, res) => {
     try {
-        const verification = await recomputeVerification(pgPool, req.user.id);
+        const verification = await recomputeVerification(pgPool, req.uuid ?? req.user.id);
         if (!verification) return res.status(404).json({ error: 'User not found' });
         const { stored_status, ...body } = verification;
         res.json(body);
