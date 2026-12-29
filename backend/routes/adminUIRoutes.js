@@ -382,7 +382,7 @@ const HTML = String.raw`<!DOCTYPE html>
         <div class="tiles" id="health-tiles"><div class="loading"><div class="spinner"></div> Loading...</div></div>
         <div class="two-col">
           <div class="card">
-            <div class="card-head"><span class="card-title">Database &amp; Redis</span></div>
+            <div class="card-head"><span class="card-title">Live Marketplace</span></div>
             <div class="card-body" id="health-infra">—</div>
           </div>
           <div class="card">
@@ -391,7 +391,7 @@ const HTML = String.raw`<!DOCTYPE html>
           </div>
         </div>
         <div class="card">
-          <div class="card-head"><span class="card-title">Process &amp; Memory</span></div>
+          <div class="card-head"><span class="card-title">Revenue &amp; Retention</span></div>
           <div class="card-body" id="health-proc">—</div>
         </div>
       </div>
@@ -458,29 +458,30 @@ const HTML = String.raw`<!DOCTYPE html>
         <div class="toolbar">
           <button class="btn" onclick="loadAnalytics()">↻ Refresh</button>
           <select id="an-days" onchange="loadAnalytics()">
-            <option value="7">Last 7 days</option>
-            <option value="14">Last 14 days</option>
-            <option value="30" selected>Last 30 days</option>
+            <option value="1h">Last hour</option>
+            <option value="6h">Last 6 hours</option>
+            <option value="24h" selected>Last 24 hours</option>
+            <option value="7d">Last 7 days</option>
           </select>
         </div>
         <div class="tiles" id="an-tiles"><div class="loading"><div class="spinner"></div> Loading...</div></div>
         <div class="two-col">
           <div class="card">
-            <div class="card-head"><span class="card-title">Daily Revenue (INR)</span></div>
+            <div class="card-head"><span class="card-title">Revenue in Selected Window (INR)</span></div>
             <div class="card-body"><div class="bar-chart" id="chart-rev"></div></div>
           </div>
           <div class="card">
-            <div class="card-head"><span class="card-title">Daily Calls</span></div>
+            <div class="card-head"><span class="card-title">Calls in Selected Window</span></div>
             <div class="card-body"><div class="bar-chart" id="chart-calls"></div></div>
           </div>
         </div>
         <div class="two-col">
           <div class="card">
-            <div class="card-head"><span class="card-title">New User Signups</span></div>
-            <div class="card-body"><div class="bar-chart" id="chart-users"></div></div>
+            <div class="card-head"><span class="card-title">Call Outcomes</span></div>
+            <div class="card-body" id="an-matching">—</div>
           </div>
           <div class="card">
-            <div class="card-head"><span class="card-title">Conversion Funnel</span></div>
+            <div class="card-head"><span class="card-title">Marketplace Funnel</span></div>
             <div class="card-body" id="an-funnel">—</div>
           </div>
         </div>
@@ -1137,14 +1138,16 @@ function renderPager(elId, key, page, total, limit, reload) {
 }
 function showAlert(id, msg, type = 'red') {
   const area = document.getElementById('alert-area');
-  if (document.getElementById('al-' + id)) return;
-  const div = document.createElement('div');
-  div.id = 'al-' + id;
+  let div = document.getElementById('al-' + id);
+  if (!div) {
+    div = document.createElement('div');
+    div.id = 'al-' + id;
+    area.appendChild(div);
+  }
   div.className = 'alert alert-' + type;
   div.innerHTML = '<span class="alert-icon">' + (type === 'red' ? '🚨' : '⚠️') + '</span>'
     + '<div class="alert-body">' + esc(msg) + '</div>'
     + '<button class="alert-dismiss" onclick="this.parentElement.remove()">✕</button>';
-  area.appendChild(div);
 }
 
 // ─── Whoami & Tiers ──────────────────────────────────────────────────────────
@@ -1166,50 +1169,58 @@ function loadTiers() {
 
 // ─── 1. System Health ────────────────────────────────────────────────────────
 function loadHealth() {
-  api('/api/admin/ops/health').then(h => {
+  api('/api/admin/marketplace-health').then(h => {
     const dot = document.getElementById('hdr-dot');
     const st = document.getElementById('hdr-status');
-    dot.className = 'dot ' + (h.status === 'ok' ? 'ok' : h.status === 'degraded' ? 'warn' : 'err');
-    st.textContent = h.status === 'ok' ? 'Healthy' : h.status === 'degraded' ? 'Degraded' : 'Critical';
-    document.getElementById('health-updated').textContent = 'Updated ' + new Date().toLocaleTimeString('en-IN');
+    const critical = h.alert_count?.critical || 0;
+    const warnings = h.alert_count?.warning || 0;
+    const status = critical ? 'critical' : warnings ? 'degraded' : 'ok';
+    const realtime = h.realtime || {};
+    const funnel = h.funnel || {};
+    const calls = h.calls || {};
+    const revenue = h.revenue || {};
+    const retention = h.retention || {};
+    const alerts = h.alerts || [];
+    dot.className = 'dot ' + (status === 'ok' ? 'ok' : status === 'degraded' ? 'warn' : 'err');
+    st.textContent = status === 'ok' ? 'Healthy' : status === 'degraded' ? 'Degraded' : 'Critical';
+    document.getElementById('health-updated').textContent = 'Updated ' + new Date(h.computed_at).toLocaleTimeString('en-IN');
 
-    if (h.status !== 'ok') showAlert('health', 'System status is ' + h.status.toUpperCase() + '. Check DB, Redis, and error feed.', 'red');
+    const existingAlert = document.getElementById('al-health');
+    if (alerts.length) {
+      showAlert('health', alerts.map(alert => alert.message).join(' · '), critical ? 'red' : 'yellow');
+    } else if (existingAlert) {
+      existingAlert.remove();
+    }
 
     document.getElementById('health-tiles').innerHTML = [
-      { l: 'Uptime', v: uptime(h.uptime_seconds), s: 'Node ' + (h.node_version || '') },
-      { l: 'Active Calls', v: fmt(h.active_calls), s: 'In progress right now', c: 'blue' },
-      { l: 'Waiting Callers', v: fmt(h.waiting_callers), s: 'In matchmaking queue' },
-      { l: 'Online Earners', v: fmt(h.online_earners), s: 'Available to accept calls', c: 'green' },
-      { l: 'Errors (last 1h)', v: fmt(h.errors_1h), s: '5xx / unhandled errors', c: h.errors_1h > 10 ? 'red' : h.errors_1h > 0 ? 'yellow' : 'green' },
-      { l: 'Pending KYC', v: fmt(h.pending_kyc), s: 'Awaiting review', c: h.pending_kyc > 0 ? 'yellow' : '' },
+      { l: 'Online Users', v: fmt(realtime.total_online_users), s: 'Currently connected' },
+      { l: 'Available Earners', v: fmt(realtime.total_available_earners), s: 'Across all queues', c: 'green' },
+      { l: 'Queued Callers', v: fmt(realtime.total_payer_queue_depth), s: 'Waiting for an earner', c: 'blue' },
+      { l: 'Calls (' + (h.window || '24h') + ')', v: fmt(calls.total_calls), s: fmt(calls.billable_calls) + ' billable' },
+      { l: 'Gross Revenue (' + (h.window || '24h') + ')', v: inr(revenue.gross_revenue_inr), s: fmt(revenue.total_coins_charged) + ' coins charged', c: 'green' },
+      { l: 'Marketplace Alerts', v: fmt(alerts.length), s: critical + ' critical · ' + warnings + ' warnings', c: critical ? 'red' : warnings ? 'yellow' : 'green' },
     ].map(t => '<div class="tile ' + (t.c || '') + '"><div class="tile-label">' + t.l + '</div><div class="tile-value">' + t.v + '</div><div class="tile-sub">' + t.s + '</div></div>').join('');
 
-    const kycBadge = document.getElementById('badge-kyc');
-    if (h.pending_kyc > 0) { kycBadge.textContent = h.pending_kyc; kycBadge.classList.add('show'); }
-    else kycBadge.classList.remove('show');
-
-    const db = h.db || {}, rd = h.redis || {};
     document.getElementById('health-infra').innerHTML = '<div class="kv">'
-      + '<span class="kv-k">PostgreSQL</span><span class="kv-v"><span class="badge ' + (db.ok ? 'badge-green' : 'badge-red') + '">' + (db.ok ? 'Connected' : 'Down') + '</span> ' + ms(db.latency_ms) + '</span>'
-      + '<span class="kv-k">DB Pool</span><span class="kv-v">Total: ' + fmt(db.pool_total) + ' · Idle: ' + fmt(db.pool_idle) + ' · Waiting: ' + fmt(db.pool_waiting) + '</span>'
-      + '<span class="kv-k">Redis</span><span class="kv-v"><span class="badge ' + (rd.ok ? 'badge-green' : 'badge-red') + '">' + (rd.ok ? 'Connected' : 'Down') + '</span> ' + ms(rd.latency_ms) + '</span>'
-      + '<span class="kv-k">Socket.IO</span><span class="kv-v">' + fmt(h.socket_connections) + ' connected clients</span>'
+      + '<span class="kv-k">Online users</span><span class="kv-v">' + fmt(realtime.total_online_users) + '</span>'
+      + '<span class="kv-k">Available earners</span><span class="kv-v">' + fmt(realtime.total_available_earners) + '</span>'
+      + '<span class="kv-k">Suppressed earners</span><span class="kv-v">' + fmt(realtime.earners_suppressed) + '</span>'
+      + '<span class="kv-k">Auto-paused earners</span><span class="kv-v">' + fmt(realtime.earners_auto_paused) + '</span>'
       + '</div>';
 
-    const mm = h.matchmaking || {};
     document.getElementById('health-mm').innerHTML = '<div class="kv">'
-      + '<span class="kv-k">Audio Queue</span><span class="kv-v">' + fmt(mm.audio_waiting) + ' callers · ' + fmt(mm.audio_earners) + ' earners</span>'
-      + '<span class="kv-k">Video Queue</span><span class="kv-v">' + fmt(mm.video_waiting) + ' callers · ' + fmt(mm.video_earners) + ' earners</span>'
-      + '<span class="kv-k">Pending Payouts</span><span class="kv-v">' + fmt(h.pending_withdrawals) + ' earner · ' + fmt(h.pending_commissions) + ' commission</span>'
-      + '<span class="kv-k">Open Reports</span><span class="kv-v">' + fmt(h.open_reports) + '</span>'
+      + '<span class="kv-k">Queued callers</span><span class="kv-v">' + fmt(realtime.total_payer_queue_depth) + '</span>'
+      + '<span class="kv-k">Rings initiated</span><span class="kv-v">' + fmt(funnel.rings_initiated) + '</span>'
+      + '<span class="kv-k">Calls connected</span><span class="kv-v">' + fmt(funnel.calls_connected) + '</span>'
+      + '<span class="kv-k">Ring acceptance</span><span class="kv-v">' + (funnel.ring_acceptance_rate == null ? '—' : (funnel.ring_acceptance_rate * 100).toFixed(1) + '%') + '</span>'
+      + '<span class="kv-k">Search latency P90</span><span class="kv-v">' + (funnel.search_latency_seconds?.p90 == null ? '—' : funnel.search_latency_seconds.p90 + ' s') + '</span>'
       + '</div>';
 
-    const mem = h.memory || {};
     document.getElementById('health-proc').innerHTML = '<div class="kv">'
-      + '<span class="kv-k">RSS Memory</span><span class="kv-v">' + (mem.rss_mb ?? '—') + ' MB</span>'
-      + '<span class="kv-k">Heap Used / Total</span><span class="kv-v">' + (mem.heap_used_mb ?? '—') + ' / ' + (mem.heap_total_mb ?? '—') + ' MB</span>'
-      + '<span class="kv-k">Environment</span><span class="kv-v">' + esc(h.env || '—') + '</span>'
-      + '<span class="kv-k">PID</span><span class="kv-v">' + esc(h.pid || '—') + '</span>'
+      + '<span class="kv-k">Gross revenue</span><span class="kv-v">' + inr(revenue.gross_revenue_inr) + '</span>'
+      + '<span class="kv-k">Earner payout</span><span class="kv-v">' + inr(revenue.earner_payout_inr) + '</span>'
+      + '<span class="kv-k">Bloop net</span><span class="kv-v">' + inr(revenue.bloop_net_inr) + '</span>'
+      + '<span class="kv-k">D7 repeat rate</span><span class="kv-v">' + (retention.d7_repeat_rate == null ? '—' : (retention.d7_repeat_rate * 100).toFixed(1) + '%') + '</span>'
       + '</div>';
   }).catch(e => {
     document.getElementById('hdr-dot').className = 'dot err';
@@ -1225,11 +1236,16 @@ setInterval(() => {
 function loadLogs() {
   const lvl = document.getElementById('log-level').value;
   const q = document.getElementById('log-search').value;
-  const params = new URLSearchParams({ limit: 200 });
-  if (lvl) params.set('level', lvl);
-  if (q) params.set('q', q);
-  api('/api/admin/ops/logs?' + params).then(d => {
-    const entries = d.logs || [];
+  api('/api/debug/snapshot').then(d => {
+    const entries = [
+      ...(d.http || []).map(e => Object.assign({ category: 'http', level: e.status >= 500 ? 'error' : e.status >= 400 ? 'warn' : 'info', message: e.method + ' ' + e.path + ' → ' + e.status + ' · ' + e.ms + ' ms' }, e)),
+      ...(d.db || []).map(e => Object.assign({ category: 'db', level: e.err ? 'error' : 'info', message: (e.tag || 'query') + ' · ' + e.ms + ' ms · ' + (e.err || e.sql) }, e)),
+      ...(d.redis || []).map(e => Object.assign({ category: 'redis', level: e.err ? 'error' : 'info', message: e.method + ' ' + e.key + ' · ' + e.ms + ' ms' + (e.err ? ' · ' + e.err : '') }, e)),
+      ...(d.socket || []).map(e => Object.assign({ category: 'socket', level: 'info', message: e.event + (e.userId ? ' · user ' + e.userId : '') }, e)),
+    ].sort((a, b) => b.ts - a.ts).filter(e =>
+      (!lvl || e.level === lvl.toLowerCase()) &&
+      (!q || (e.message + ' ' + e.category).toLowerCase().includes(q.toLowerCase()))
+    ).slice(0, 200);
     const box = document.getElementById('log-box');
     if (!entries.length) { box.innerHTML = '<div class="empty">No log entries match filter.</div>'; return; }
     box.innerHTML = entries.map(e =>
@@ -1238,7 +1254,10 @@ function loadLogs() {
       + '<span class="log-msg">' + esc(e.message) + '</span></div>'
     ).join('');
     box.scrollTop = box.scrollHeight;
-  }).catch(() => {});
+  }).catch(e => {
+    document.getElementById('log-box').innerHTML = '<div class="empty">Debug observability is unavailable: ' + esc(e.message) + '</div>';
+    document.getElementById('log-auto').checked = false;
+  });
 }
 setInterval(() => {
   if (document.getElementById('page-logs').classList.contains('active') && document.getElementById('log-auto').checked) loadLogs();
@@ -1246,8 +1265,12 @@ setInterval(() => {
 
 // ─── 3. Error Feed ───────────────────────────────────────────────────────────
 function loadErrors() {
-  api('/api/admin/ops/errors?limit=100').then(d => {
-    const errors = d.errors || [];
+  api('/api/debug/snapshot').then(d => {
+    const errors = [
+      ...(d.http || []).filter(e => e.status >= 400).map(e => Object.assign({ category: 'http', message: e.method + ' ' + e.path, status: e.status }, e)),
+      ...(d.db || []).filter(e => e.err).map(e => Object.assign({ category: 'db', message: e.err, status: 'ERR' }, e)),
+      ...(d.redis || []).filter(e => e.err).map(e => Object.assign({ category: 'redis', message: e.err, status: 'ERR' }, e)),
+    ].sort((a, b) => b.ts - a.ts).slice(0, 100);
     document.getElementById('err-summary').textContent = errors.length + ' error(s) in buffer';
     const b = document.getElementById('badge-err');
     if (errors.length > 0) { b.textContent = errors.length; b.classList.add('show'); }
@@ -1257,7 +1280,7 @@ function loadErrors() {
     if (!errors.length) { tbody.innerHTML = '<tr><td colspan="4"><div class="empty">No errors recorded.</div></td></tr>'; return; }
     tbody.innerHTML = errors.map(e =>
       '<tr><td class="mono" style="white-space:nowrap">' + esc(ts(e.ts)) + '</td>'
-      + '<td class="mono">' + esc((e.method || '') + ' ' + (e.path || e.source || '—')) + '</td>'
+      + '<td class="mono">' + esc(e.category === 'http' ? (e.method || '') + ' ' + (e.path || '—') : e.category) + '</td>'
       + '<td><span class="badge badge-red">' + esc(e.status || 'ERR') + '</span></td>'
       + '<td style="max-width:440px;word-break:break-word">' + esc(e.message) + '</td></tr>'
     ).join('');
@@ -1267,7 +1290,7 @@ function loadErrors() {
 // ─── 3b. Slow Queries ────────────────────────────────────────────────────────
 function loadSlowQueries() {
   const minMs = document.getElementById('sq-min-ms').value;
-  api('/api/admin/ops/slow-queries?minMs=' + minMs + '&limit=100').then(d => {
+  api('/api/admin/slow-queries?min_ms=' + encodeURIComponent(minMs) + '&limit=100').then(d => {
     const rows = d.queries || [];
     const tbody = document.getElementById('sq-tbody');
     if (!rows.length) {
@@ -1278,7 +1301,7 @@ function loadSlowQueries() {
       '<tr><td class="mono" style="white-space:nowrap">' + esc(ts(q.ts)) + '</td>'
       + '<td><span class="badge ' + (q.ms > 1000 ? 'badge-red' : q.ms > 500 ? 'badge-yellow' : 'badge-gray') + '">' + fmt(q.ms) + ' ms</span></td>'
       + '<td class="mono" style="max-width:520px;word-break:break-word;font-size:11px">' + esc(q.sql) + '</td>'
-      + '<td style="color:var(--red);font-size:11.5px">' + esc(q.error || '—') + '</td></tr>'
+      + '<td style="color:var(--red);font-size:11.5px">' + esc(q.err || '—') + '</td></tr>'
     ).join('');
   }).catch(e => toast(e.message, 'red'));
 }
@@ -1291,7 +1314,8 @@ function renderBars(elId, series, valKey, lblKey, cls = '') {
   el.innerHTML = series.map(r => {
     const v = Number(r[valKey]) || 0;
     const pct = Math.max(2, Math.round((v / max) * 100));
-    const lbl = String(r[lblKey] || '').slice(5);
+    const rawLabel = String(r[lblKey] || '');
+    const lbl = rawLabel.length > 10 ? rawLabel.slice(5) : rawLabel;
     return '<div class="bar-col" title="' + esc(r[lblKey]) + ': ' + fmt(v) + '">'
       + '<div class="bar-fill ' + cls + '" style="height:' + pct + '%"></div>'
       + '<div class="bar-lbl">' + esc(lbl) + '</div></div>';
@@ -1299,28 +1323,37 @@ function renderBars(elId, series, valKey, lblKey, cls = '') {
 }
 
 function loadAnalytics() {
-  const days = document.getElementById('an-days').value;
-  api('/api/admin/ops/analytics?days=' + days).then(d => {
-    const t = d.totals || {};
+  const window = document.getElementById('an-days').value;
+  api('/api/admin/marketplace-health?window=' + encodeURIComponent(window)).then(d => {
+    const calls = d.calls || {};
+    const revenue = d.revenue || {};
+    const funnel = d.funnel || {};
+    const retention = d.retention || {};
     document.getElementById('an-tiles').innerHTML = [
-      { l: 'Total Users', v: fmt(t.total_users), s: '+' + fmt(t.new_users) + ' in period' },
-      { l: 'Active Earners', v: fmt(t.active_earners), s: fmt(t.verified_earners) + ' KYC verified', c: 'green' },
-      { l: 'Revenue (' + days + 'd)', v: inr(t.revenue_inr), s: fmt(t.transactions) + ' coin purchases', c: 'blue' },
-      { l: 'Calls (' + days + 'd)', v: fmt(t.calls_count), s: fmt(t.call_minutes) + ' billed mins' },
-      { l: 'Payouts Sent (' + days + 'd)', v: inr(t.payouts_inr), s: 'Net earner payouts' },
-      { l: 'Paying Users', v: fmt(t.paying_users), s: t.conversion_pct != null ? t.conversion_pct + '% conversion' : '' },
+      { l: 'Gross Revenue (' + window + ')', v: inr(revenue.gross_revenue_inr), s: fmt(revenue.total_coins_charged) + ' coins charged', c: 'green' },
+      { l: 'Total Calls', v: fmt(calls.total_calls), s: fmt(calls.billable_calls) + ' billable' },
+      { l: 'Active Payers', v: fmt(calls.active_payers), s: fmt(calls.paying_payers) + ' paying' },
+      { l: 'Earner Payout', v: inr(revenue.earner_payout_inr), s: 'For calls in selected window' },
+      { l: 'Bloop Net', v: inr(revenue.bloop_net_inr), s: revenue.blended_take_rate == null ? 'Take rate unavailable' : (revenue.blended_take_rate * 100).toFixed(1) + '% blended take', c: 'blue' },
+      { l: 'D7 Repeat Rate', v: retention.d7_repeat_rate == null ? '—' : (retention.d7_repeat_rate * 100).toFixed(1) + '%', s: fmt(retention.d7_cohort_size) + ' payers in cohort' },
     ].map(x => '<div class="tile ' + (x.c || '') + '"><div class="tile-label">' + x.l + '</div><div class="tile-value">' + x.v + '</div><div class="tile-sub">' + x.s + '</div></div>').join('');
 
-    renderBars('chart-rev', d.daily || [], 'revenue_inr', 'day', 'green');
-    renderBars('chart-calls', d.daily || [], 'calls', 'day');
-    renderBars('chart-users', d.daily || [], 'new_users', 'day');
+    renderBars('chart-rev', [{ range: window, revenue: revenue.gross_revenue_inr }], 'revenue', 'range', 'green');
+    renderBars('chart-calls', [{ range: window, calls: calls.total_calls }], 'calls', 'range');
 
-    const f = d.funnel || {};
     document.getElementById('an-funnel').innerHTML = '<div class="kv">'
-      + '<span class="kv-k">Registered Users</span><span class="kv-v">' + fmt(f.registered) + '</span>'
-      + '<span class="kv-k">Made First Call</span><span class="kv-v">' + fmt(f.called) + '</span>'
-      + '<span class="kv-k">Bought Coins</span><span class="kv-v">' + fmt(f.purchased) + '</span>'
-      + '<span class="kv-k">Repeat Purchasers</span><span class="kv-v">' + fmt(f.repeat_purchasers) + '</span>'
+      + '<span class="kv-k">Rings initiated</span><span class="kv-v">' + fmt(funnel.rings_initiated) + '</span>'
+      + '<span class="kv-k">Calls connected</span><span class="kv-v">' + fmt(funnel.calls_connected) + '</span>'
+      + '<span class="kv-k">Ring acceptance</span><span class="kv-v">' + (funnel.ring_acceptance_rate == null ? '—' : (funnel.ring_acceptance_rate * 100).toFixed(1) + '%') + '</span>'
+      + '<span class="kv-k">Payer abandonment</span><span class="kv-v">' + (funnel.payer_abandonment_rate == null ? '—' : (funnel.payer_abandonment_rate * 100).toFixed(1) + '%') + '</span>'
+      + '</div>';
+
+    document.getElementById('an-matching').innerHTML = '<div class="kv">'
+      + '<span class="kv-k">Earner declines</span><span class="kv-v">' + fmt(funnel.earner_declines) + '</span>'
+      + '<span class="kv-k">Short calls</span><span class="kv-v">' + fmt(calls.short_calls) + '</span>'
+      + '<span class="kv-k">Average call duration</span><span class="kv-v">' + fmt(calls.avg_duration_seconds) + ' s</span>'
+      + '<span class="kv-k">Search latency P90</span><span class="kv-v">' + (funnel.search_latency_seconds?.p90 == null ? '—' : funnel.search_latency_seconds.p90 + ' s') + '</span>'
+      + '<span class="kv-k">Call connect rate</span><span class="kv-v">' + (calls.call_connect_rate == null ? '—' : (calls.call_connect_rate * 100).toFixed(1) + '%') + '</span>'
       + '</div>';
   }).catch(e => toast(e.message, 'red'));
 }
@@ -1433,7 +1466,7 @@ function adjustCoins(id) {
 
 function banUser(id, name) {
   promptReason('Ban ' + (name || 'User'), 'The user will be immediately logged out and blocked from accessing Bloop.', 'Ban User', 'btn-danger', reason => {
-    api('/api/admin/users/' + id + '/ban', { method: 'POST', body: { reason } })
+    api('/api/admin/users/' + id + '/ban', { method: 'PATCH', body: { action: 'ban' ,reason } })
       .then(() => { closeModal(); closeDrawer(); toast('User banned'); loadUsers(); })
       .catch(e => toast(e.message, 'red'));
   });
@@ -1441,7 +1474,7 @@ function banUser(id, name) {
 
 function unbanUser(id) {
   promptReason('Unban User', 'Restore account access for this user.', 'Unban', 'btn-success', reason => {
-    api('/api/admin/users/' + id + '/unban', { method: 'POST', body: { reason } })
+    api('/api/admin/users/' + id + '/ban', { method: 'PATCH', body: { action: 'unban', reason } })
       .then(() => { closeModal(); closeDrawer(); toast('User unbanned'); loadUsers(); })
       .catch(e => toast(e.message, 'red'));
   });
@@ -1490,13 +1523,13 @@ function loadEarners() {
 function reviewKyc(userId, status) {
   if (status === 'verified') {
     confirm('Approve KYC', 'Mark this earner\'s KYC as verified so they can request payouts?', 'Approve KYC', 'btn-success', () => {
-      api('/api/admin/earners/' + userId + '/kyc', { method: 'POST', body: { status: 'verified', reason: 'KYC approved by admin' } })
+      api('/api/admin/earners/' + userId + '/kyc', { method: 'PATCH', body: { action: 'approve', note: 'KYC approved by admin' } })
         .then(() => { closeModal(); toast('KYC approved'); loadEarners(); loadHealth(); })
         .catch(e => toast(e.message, 'red'));
     });
   } else {
     promptReason('Reject KYC', 'Explain what is missing or invalid so the earner can resubmit.', 'Reject KYC', 'btn-danger', reason => {
-      api('/api/admin/earners/' + userId + '/kyc', { method: 'POST', body: { status: 'rejected', reason } })
+      api('/api/admin/earners/' + userId + '/kyc', { method: 'PATCH', body: { action: 'rejected', note: reason } })
         .then(() => { closeModal(); toast('KYC rejected'); loadEarners(); })
         .catch(e => toast(e.message, 'red'));
     });
@@ -1551,7 +1584,7 @@ function loadEW() {
         + '<td style="font-size:12px;color:var(--muted)">' + ts(w.created_at) + '</td>'
         + '<td><div class="btn-row">'
         + (w.status === 'pending' ? '<button class="btn btn-sm btn-success" onclick="approveEW(\'' + w.id + '\',' + (w.net_paise||0) + ')">Approve</button><button class="btn btn-sm btn-danger" onclick="rejectEW(\'' + w.id + '\')">Reject</button>' : '')
-        + (w.status === 'processing' ? '<button class="btn btn-sm btn-warn" onclick="retryEW(\'' + w.id + '\')">Retry</button>' : '')
+        + (w.status === 'processing' ? '        <button class="btn btn-sm btn-warn" onclick="retryEW(\'' + w.id + '\')">Check Status</button>' : '')
         + '</div></td></tr>';
     }).join('');
     renderPager('ew-pager', 'ew', getPage('ew'), d.total || 0, 25, loadEW);
@@ -1575,9 +1608,9 @@ function rejectEW(id) {
 }
 
 function retryEW(id) {
-  confirm('Retry Stuck Payout', 'Re-dispatch this RazorpayX payout?', 'Retry Payout', 'btn-warn', () => {
-    api('/api/admin/withdrawals/' + id + '/retry', { method: 'POST', body: { reason: 'Manual retry by admin' } })
-      .then(() => { closeModal(); toast('Retry triggered'); loadEW(); })
+  confirm('Check Payout Status', 'Query RazorpayX and reconcile this payout status?', 'Check Status', 'btn-warn', () => {
+    api('/api/admin/withdrawals/' + id + '/sync-status', { method: 'POST' })
+      .then(() => { closeModal(); toast('Payout status checked'); loadEW(); })
       .catch(e => toast(e.message, 'red'));
   });
 }
@@ -1643,28 +1676,28 @@ function loadBalances() {
 }
 
 function loadStuckWithdrawals() {
-  api('/api/admin/withdrawals/stuck').then(d => {
-    const stuck = d.withdrawals || [];
+  api('/api/admin/earners/payouts/stuck').then(d => {
+    const stuck = d.stuck || [];
     const wrap = document.getElementById('ep-stuck-wrap');
     if (!stuck.length) { wrap.innerHTML = ''; return; }
     wrap.innerHTML = '<div class="card" style="border-color:rgba(234,179,8,.4)">'
-      + '<div class="card-head"><span class="card-title" style="color:var(--yellow)">⚠️ Stuck Withdrawals (' + stuck.length + ')</span><span class="card-sub">In processing state for &gt;30 minutes</span></div>'
+      + '<div class="card-head"><span class="card-title" style="color:var(--yellow)">⚠️ Stuck Withdrawals (' + stuck.length + ')</span><span class="card-sub">Pending or processing for more than ' + fmt(d.thresholdHours) + ' hours</span></div>'
       + '<div class="tbl-wrap"><table><thead><tr><th>ID</th><th>Earner</th><th>Net</th><th>Stuck Since</th><th>Actions</th></tr></thead><tbody>'
       + stuck.map(w => '<tr><td class="mono">' + esc(String(w.id).slice(0,8)) + '</td>'
         + '<td>' + esc(w.earner_name || '—') + '</td>'
-        + '<td>' + inr((w.net_paise || 0) / 100) + '</td>'
-        + '<td>' + ts(w.updated_at || w.created_at) + '</td>'
+        + '<td>' + inr((w.amount_paise || 0) / 100) + '</td>'
+        + '<td>' + ts(w.created_at) + '</td>'
         + '<td><div class="btn-row">'
-        + '<button class="btn btn-sm btn-warn" onclick="retryEW(\'' + w.id + '\');setTimeout(loadStuckWithdrawals,1000)">Retry</button>'
+        + '<button class="btn btn-sm btn-warn" onclick="retryEW(\'' + w.id + '\');setTimeout(loadStuckWithdrawals,1000)">Check Status</button>'
         + '<button class="btn btn-sm btn-danger" onclick="failStuckEW(\'' + w.id + '\')">Mark Failed &amp; Refund</button>'
         + '</div></td></tr>').join('')
       + '</tbody></table></div></div>';
-  }).catch(() => {});
+  }).catch(e => toast(e.message, 'red'));
 }
 
 function failStuckEW(id) {
   promptReason('Mark Stuck Withdrawal Failed', 'Marks the payout failed and restores the earner\'s balance.', 'Mark Failed', 'btn-danger', reason => {
-    api('/api/admin/withdrawals/' + id + '/mark-failed', { method: 'POST', body: { reason } })
+    api('/api/admin/withdrawals/' + id + '/mark-failed', { method: 'PATCH', body: { reason } })
       .then(() => { closeModal(); toast('Marked failed & refunded'); loadStuckWithdrawals(); loadEarnerPayouts(); })
       .catch(e => toast(e.message, 'red'));
   });
@@ -1675,24 +1708,24 @@ function loadEarnerPayouts() {
   const q = document.getElementById('ep-search').value.trim();
   const tier = document.getElementById('ep-tier-filter').value;
   const minV = document.getElementById('ep-min-value').value;
-  if (q) params.set('q', q);
+  if (q) params.set('search', q);
   if (tier) params.set('tier', tier);
-  if (minV) params.set('min_unpaid_paise', minV);
+  if (minV) params.set('minUnpaidPaise', minV);
 
-  api('/api/admin/earner-payouts?' + params).then(d => {
+  api('/api/admin/earners/payouts?' + params).then(d => {
     const rows = d.earners || [];
     const tbody = document.getElementById('ep-tbody');
     if (!rows.length) { tbody.innerHTML = '<tr><td colspan="7"><div class="empty">No earner balances found.</div></td></tr>'; return; }
     tbody.innerHTML = rows.map(r =>
-      '<tr><td><div style="font-weight:600">' + esc(r.name || 'Unnamed') + '</div><div style="font-size:11px;color:var(--muted)">' + esc(r.email || r.user_id) + '</div></td>'
-      + '<td><span class="badge badge-purple">' + esc(r.tier || '—') + '</span></td>'
-      + '<td>' + fmt(r.unpaid_audio_min) + ' min</td>'
-      + '<td>' + fmt(r.unpaid_video_min) + ' min</td>'
-      + '<td style="font-weight:700">' + inr((r.unpaid_paise || 0) / 100) + '</td>'
+      '<tr><td><div style="font-weight:600">' + esc(r.name || 'Unnamed') + '</div><div style="font-size:11px;color:var(--muted)">' + esc(r.email || r.uuid) + '</div></td>'
+      + '<td><span class="badge badge-purple">' + esc(r.earner_tier || '—') + '</span></td>'
+      + '<td>' + fmt(r.unpaid_audio_minutes) + ' min</td>'
+      + '<td>' + fmt(r.unpaid_video_minutes) + ' min</td>'
+      + '<td style="font-weight:700">' + inr((r.estimated_value_paise || 0) / 100) + '</td>'
       + '<td style="font-size:12px;color:var(--muted)">' + (r.last_withdrawal_at ? ts(r.last_withdrawal_at) : 'Never') + '</td>'
-      + '<td><button class="btn btn-sm" onclick="openEarnerPayoutHistory(\'' + r.user_id + '\',\'' + esc(r.name || '') + '\')">History</button></td></tr>'
+      + '<td><button class="btn btn-sm" onclick="openEarnerPayoutHistory(\'' + r.uuid + '\',\'' + esc(r.name || '') + '\')">History</button></td></tr>'
     ).join('');
-    renderPager('ep-pager', 'ep', getPage('ep'), d.total || 0, 25, loadEarnerPayouts);
+    renderPager('ep-pager', 'ep', getPage('ep'), d.pagination?.total || 0, 25, loadEarnerPayouts);
   }).catch(e => toast(e.message, 'red'));
 }
 
@@ -1702,12 +1735,12 @@ function openEarnerPayoutHistory(userId, name) {
   document.getElementById('drawer').classList.add('open');
   document.getElementById('drawer-overlay').classList.add('open');
 
-  api('/api/admin/earner-payouts/' + userId).then(d => {
+  api('/api/admin/earners/' + encodeURIComponent(userId) + '/payout').then(d => {
     const list = d.withdrawals || [];
     if (!list.length) { document.getElementById('drawer-body').innerHTML = '<div class="empty">No payouts yet.</div>'; return; }
     document.getElementById('drawer-body').innerHTML = list.map(w =>
       '<div style="padding:10px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">'
-      + '<div><div style="font-weight:600">' + inr((w.net_paise || 0) / 100) + ' <span class="badge badge-gray">' + esc(w.status) + '</span></div>'
+      + '<div><div style="font-weight:600">' + inr(w.amount_inr ?? (w.amount_paise || 0) / 100) + ' <span class="badge badge-gray">' + esc(w.status) + '</span></div>'
       + '<div style="font-size:11.5px;color:var(--muted)">' + ts(w.created_at) + '</div></div>'
       + '<div class="mono" style="color:var(--muted)">' + esc(String(w.id).slice(0,8)) + '</div></div>'
     ).join('');
@@ -1743,7 +1776,7 @@ const FLAG_INFO = {
 let ALL_FLAGS = [];
 
 function loadFlags() {
-  api('/api/admin/ops/flags').then(d => {
+  api('/api/admin/flags').then(d => {
     ALL_FLAGS = d.flags || [];
     renderFlags(document.getElementById('flags-search').value);
   }).catch(e => toast(e.message, 'red'));
@@ -1785,20 +1818,22 @@ function renderFlags(query = '') {
     html += '<tr class="flag-group-row"><td colspan="5">' + esc(g.title) + '<span>' + esc(g.desc) + '</span></td></tr>';
     list.forEach(f => {
       const info = FLAG_INFO[f.key] || {};
-      const isBool = typeof f.value === 'boolean';
+      const value = f.liveValue;
+      const overridden = f.isOverridden;
+      const isBool = typeof value === 'boolean';
       const curBadge = isBool
-        ? (f.value ? '<span class="badge badge-green">ON</span>' : '<span class="badge badge-gray">OFF</span>')
-        : '<span class="badge badge-blue">' + esc(f.value) + '</span>';
+          ? (value ? '<span class="badge badge-green">ON</span>' : '<span class="badge badge-gray">OFF</span>')
+          : '<span class="badge badge-blue">' + esc(value) + '</span>';
       const control = isBool
-        ? '<button class="btn btn-sm ' + (f.value ? 'btn-danger' : 'btn-success') + '" onclick="toggleFlag(\'' + esc(f.key) + '\',' + (!f.value) + ')">Turn ' + (f.value ? 'OFF' : 'ON') + '</button>'
-        : '<div style="display:flex;gap:5px"><input id="fl-val-' + esc(f.key) + '" value="' + esc(f.value) + '" style="width:90px"><button class="btn btn-sm btn-primary" onclick="saveFlagVal(\'' + esc(f.key) + '\')">Save</button></div>';
-      const resetBtn = f.overridden
+          ? '<button class="btn btn-sm ' + (value ? 'btn-danger' : 'btn-success') + '" onclick="toggleFlag(\'' + esc(f.key) + '\',' + (!value) + ')">Turn ' + (value ? 'OFF' : 'ON') + '</button>'
+          : '<div style="display:flex;gap:5px"><input id="fl-val-' + esc(f.key) + '" value="' + esc(value) + '" style="width:90px"><button class="btn btn-sm btn-primary" onclick="saveFlagVal(\'' + esc(f.key) + '\')">Save</button></div>';
+        const resetBtn = overridden
         ? '<button class="btn btn-sm" title="Reset to default" onclick="resetFlag(\'' + esc(f.key) + '\')">Reset</button>'
         : '';
       html += '<tr>'
         + '<td><div class="flag-name">' + esc(info.label || f.key)
         + (info.restart ? '<span class="badge badge-yellow">needs restart</span>' : '')
-        + (f.overridden ? '<span class="badge badge-purple">overridden</span>' : '')
+        + (overridden ? '<span class="badge badge-purple">overridden</span>' : '')
         + '</div><div class="flag-key mono">' + esc(f.key) + '</div></td>'
         + '<td>' + curBadge + '</td>'
         + '<td style="font-size:12px;color:var(--muted);max-width:340px">' + esc(info.desc || f.description || '—') + '</td>'
@@ -1812,7 +1847,7 @@ function renderFlags(query = '') {
 
 function toggleFlag(key, nextVal) {
   promptReason('Turn ' + key + ' ' + (nextVal ? 'ON' : 'OFF'), 'This change takes effect immediately across running workers.', 'Apply Change', 'btn-primary', reason => {
-    api('/api/admin/ops/flags/' + encodeURIComponent(key), { method: 'PUT', body: { value: nextVal, reason } })
+    api('/api/admin/flags/' + encodeURIComponent(key), { method: 'PATCH', body: { value: nextVal, reason } })
       .then(() => { closeModal(); toast(key + ' set to ' + (nextVal ? 'ON' : 'OFF')); loadFlags(); })
       .catch(e => toast(e.message, 'red'));
   });
@@ -1822,7 +1857,7 @@ function saveFlagVal(key) {
   const raw = document.getElementById('fl-val-' + key).value;
   const val = !isNaN(raw) && raw.trim() !== '' ? Number(raw) : raw;
   promptReason('Update ' + key, 'Set new value: ' + val, 'Save Flag', 'btn-primary', reason => {
-    api('/api/admin/ops/flags/' + encodeURIComponent(key), { method: 'PUT', body: { value: val, reason } })
+    api('/api/admin/flags/' + encodeURIComponent(key), { method: 'PATCH', body: { value: val, reason } })
       .then(() => { closeModal(); toast(key + ' updated'); loadFlags(); })
       .catch(e => toast(e.message, 'red'));
   });
@@ -1830,7 +1865,7 @@ function saveFlagVal(key) {
 
 function resetFlag(key) {
   promptReason('Reset ' + key + ' to Default', 'Removes the runtime override and restores the environment/code default.', 'Reset Flag', 'btn-warn', reason => {
-    api('/api/admin/ops/flags/' + encodeURIComponent(key), { method: 'DELETE', body: { reason } })
+    api('/api/admin/flags/' + encodeURIComponent(key), { method: 'DELETE', body: { reason } })
       .then(() => { closeModal(); toast(key + ' reset to default'); loadFlags(); })
       .catch(e => toast(e.message, 'red'));
   });
@@ -1924,82 +1959,98 @@ const AS_GROUPS = {
   ],
 };
 
-let APP_SETTINGS_MAP = {};
+const APP_CONFIG_CONTAINERS = {
+  'as-coin-value-body': ['coin_value'],
+  'as-coin-expiry-body': ['coin_expiry'],
+  'as-wallet-body': ['wallet_policy'],
+  'as-equal-pay-body': ['equal_base_pay', 'tier_rules'],
+  'as-weekly-bonus-body': ['weekly_bonus_milestones'],
+  'as-bloop-cut-body': ['bloop_cut', 'referee_reward'],
+  'as-commission-policy-body': ['commission_policy', 'safety_penalty'],
+  'as-commission-tiers-body': ['commission_tiers'],
+  'as-call-billing-body': ['call_billing'],
+  'as-coin-gates-body': ['connect_min_coins', 'call_thresholds'],
+  'as-chat-pricing-body': ['chat_bundle', 'vip_messaging', 'premium_msg', 'coupons_enabled'],
+  'as-free-chat-body': ['free_chat'],
+  'as-live-photo-body': ['live_photo'],
+  'as-matching-body': ['matching'],
+  'as-withdrawal-body': ['withdrawal_policy'],
+  'as-pmla-body': ['pmla'],
+};
+
+let APP_CONFIG_STATE = {};
+
+function renderAppConfigDomain(domain) {
+  const value = APP_CONFIG_STATE[domain];
+  if (value === undefined) return '';
+  const title = domain.replace(/_/g, ' ');
+  let fields;
+  if (Array.isArray(value)) {
+    fields = '<textarea id="ac-' + domain + '-json" rows="5" style="width:100%;font-family:monospace">' + esc(JSON.stringify(value, null, 2)) + '</textarea>';
+  } else if (value && typeof value === 'object') {
+    fields = '<div class="field-grid">' + Object.entries(value).map(([key, current]) => {
+      const id = 'ac-' + domain + '-' + key;
+      if (typeof current === 'boolean') {
+        return '<div class="field"><label class="field-label" for="' + esc(id) + '">' + esc(key) + '</label>'
+          + '<input id="' + esc(id) + '" type="checkbox" ' + (current ? 'checked' : '') + '></div>';
+      }
+      const type = typeof current === 'number' ? 'number' : 'text';
+      return '<div class="field"><label class="field-label" for="' + esc(id) + '">' + esc(key) + '</label>'
+        + '<input id="' + esc(id) + '" type="' + type + '" value="' + esc(current) + '"></div>';
+    }).join('') + '</div>';
+  } else {
+    return '';
+  }
+  return '<section style="margin-bottom:14px"><div style="font-size:12px;font-weight:600;text-transform:capitalize;margin-bottom:8px">' + esc(title) + '</div>'
+    + fields + '<div class="field-actions"><button class="btn btn-primary btn-sm" onclick="saveAppConfigDomain(\'' + esc(domain) + '\')">Save ' + esc(title) + '</button></div></section>';
+}
+
+function renderAppSettings(config) {
+  APP_CONFIG_STATE = config || {};
+  Object.entries(APP_CONFIG_CONTAINERS).forEach(([containerId, domains]) => {
+    const container = document.getElementById(containerId);
+    if (container) container.innerHTML = domains.map(renderAppConfigDomain).filter(Boolean).join('')
+      || '<div style="font-size:12px;color:var(--muted)">No runtime settings are registered here.</div>';
+  });
+}
 
 function loadAppSettings() {
-  api('/api/admin/app-settings').then(d => {
-    APP_SETTINGS_MAP = {};
-    (d.settings || []).forEach(s => { APP_SETTINGS_MAP[s.key] = s; });
-
-    Object.entries(AS_GROUPS).forEach(([groupId, fields]) => {
-      const container = document.getElementById('as-' + groupId + '-body');
-      if (!container) return;
-      container.innerHTML = '<div class="field-grid">'
-        + fields.map(f => {
-          const cur = APP_SETTINGS_MAP[f.key];
-          const val = cur ? cur.value : '';
-          return '<div class="field">'
-            + '<label class="field-label" for="as-in-' + f.key + '">' + esc(f.label) + '</label>'
-            + '<input id="as-in-' + f.key + '" type="number" step="' + (f.step || '1') + '" value="' + esc(val) + '">'
-            + '<div class="field-hint">' + esc(f.hint) + '</div>'
-            + '</div>';
-        }).join('')
-        + '</div>'
-        + '<div class="field-actions"><button class="btn btn-primary btn-sm" onclick="saveAppSettingsGroup(\'' + groupId + '\')">Save changes</button></div>';
-    });
-
-    renderCommissionTiers(d.commissionTiers || []);
-  }).catch(e => toast(e.message, 'red'));
-}
-
-function saveAppSettingsGroup(groupId) {
-  const fields = AS_GROUPS[groupId] || [];
-  const updates = [];
-  fields.forEach(f => {
-    const el = document.getElementById('as-in-' + f.key);
-    if (!el) return;
-    const raw = el.value.trim();
-    if (raw === '') return;
-    const num = Number(raw);
-    const prev = APP_SETTINGS_MAP[f.key] ? Number(APP_SETTINGS_MAP[f.key].value) : null;
-    if (num !== prev) updates.push({ key: f.key, value: num });
+  return api('/api/admin/app-config').then(config => {
+    renderAppSettings(config);
+    return config;
   });
-  if (!updates.length) { toast('No changes to save', 'yellow'); return; }
-
-  promptReason('Save Settings (' + updates.length + ' change' + (updates.length > 1 ? 's' : '') + ')',
-    updates.map(u => u.key + ' → ' + u.value).join(', '),
-    'Save Settings', 'btn-primary', reason => {
-      api('/api/admin/app-settings', { method: 'PATCH', body: { updates, reason } })
-        .then(() => { closeModal(); toast('Settings saved'); loadAppSettings(); })
-        .catch(e => toast(e.message, 'red'));
-    });
 }
 
-function renderCommissionTiers(tiers) {
-  const el = document.getElementById('as-commission-tiers-body');
-  if (!el) return;
-  if (!tiers.length) {
-    el.innerHTML = '<div style="font-size:12px;color:var(--muted)">No referrer commission tiers configured.</div>';
-    return;
+function saveAppConfigDomain(domain) {
+  const current = APP_CONFIG_STATE[domain];
+  let body;
+  if (Array.isArray(current)) {
+    let parsed;
+    try {
+      parsed = JSON.parse(document.getElementById('ac-' + domain + '-json').value);
+    } catch (e) {
+      toast('Invalid JSON: ' + e.message, 'red');
+      return;
+    }
+    if (!Array.isArray(parsed)) { toast('This setting must be a JSON array', 'red'); return; }
+    body = domain === 'weekly_bonus_milestones' ? { milestones: parsed } : { tiers: parsed };
+  } else {
+    const updates = {};
+    Object.entries(current || {}).forEach(([key, previous]) => {
+      const input = document.getElementById('ac-' + domain + '-' + key);
+      if (!input) return;
+      updates[key] = typeof previous === 'boolean' ? input.checked
+        : typeof previous === 'number' ? Number(input.value)
+          : input.value;
+    });
+    if (domain === 'bloop_cut') body = { pct: updates.PCT };
+    else if (domain === 'referee_reward') body = { promoCoins: updates.PROMO_COINS };
+    else if (domain === 'coupons_enabled') body = { value: updates.value };
+    else body = updates;
   }
-  el.innerHTML = '<div class="tbl-wrap"><table><thead><tr><th>Level</th><th>Min Active Referrals</th><th>Commission (%)</th><th></th></tr></thead><tbody>'
-    + tiers.map(t => '<tr>'
-      + '<td><strong>' + esc(t.name || ('Level ' + t.level)) + '</strong></td>'
-      + '<td><input id="ct-min-' + t.id + '" type="number" value="' + esc(t.min_referrals) + '" style="width:100px"></td>'
-      + '<td><input id="ct-pct-' + t.id + '" type="number" step="0.1" value="' + esc(t.commission_pct) + '" style="width:100px"></td>'
-      + '<td><button class="btn btn-sm btn-primary" onclick="saveCommissionTier(\'' + t.id + '\')">Save</button></td>'
-      + '</tr>').join('')
-    + '</tbody></table></div>';
-}
-
-function saveCommissionTier(id) {
-  const min_referrals = Number(document.getElementById('ct-min-' + id).value);
-  const commission_pct = Number(document.getElementById('ct-pct-' + id).value);
-  promptReason('Update Commission Level', 'Min referrals: ' + min_referrals + ', Commission: ' + commission_pct + '%', 'Save', 'btn-primary', reason => {
-    api('/api/admin/commission-tiers/' + id, { method: 'PATCH', body: { min_referrals, commission_pct, reason } })
-      .then(() => { closeModal(); toast('Commission level updated'); loadAppSettings(); })
-      .catch(e => toast(e.message, 'red'));
-  });
+  api('/api/admin/app-config/' + encodeURIComponent(domain), { method: 'PATCH', body })
+    .then(() => { toast('Settings saved'); loadAppSettings().catch(e => toast(e.message, 'red')); })
+    .catch(e => toast(e.message, 'red'));
 }
 
 // ─── Coin Packs & Pricing Config ─────────────────────────────────────────────
@@ -2007,16 +2058,29 @@ let COIN_PACKS = [];
 let COIN_VALUE_INR = 0.5;
 
 function loadSettings() {
-  loadAppSettings();
-  api('/api/admin/pricing-config').then(d => {
-    COIN_PACKS = (d.packs || []).map(p => Object.assign({}, p));
-    if (d.coinValueInr) COIN_VALUE_INR = Number(d.coinValueInr);
+  Promise.all([
+    api('/api/admin/app-config'),
+    api('/api/admin/config/coin-packs'),
+    api('/api/admin/config/tiers'),
+    api('/api/admin/config/price-boost-schedule'),
+    api('/api/admin/config/boost-schedule'),
+    api('/api/admin/config/bonus-commission'),
+  ]).then(([appConfig, packData, tierConfig, priceBoost, earnerBoost, bonus]) => {
+    renderAppSettings(appConfig);
+    COIN_VALUE_INR = Number(appConfig.coin_value?.PAISE_PER_COIN || 50) / 100;
+    COIN_PACKS = (packData.packs || []).map(p => Object.assign({}, p, {
+      name: p.label,
+      price_inr: Number(p.lar) / 100,
+      is_active: p.active !== false,
+      sort_order: p.sort,
+      sales_count: p.purchases,
+    }));
     renderCoinPacks();
-    renderPayerRates(d.rates || {});
-    renderPriceBoost(d.priceBoost || {});
-    renderEarnerChatRate(d.earnerChat || {});
-    renderHappyHourBoost(d.happyHour || {});
-    renderReferralBonus(d.referralBonus || {});
+    renderPayerRates(tierConfig.payerRates || {});
+    renderPriceBoost(priceBoost.slots || []);
+    renderEarnerChatRate({ message_paise: tierConfig.earnerChatRatePaise });
+    renderHappyHourBoost(earnerBoost.slots || []);
+    renderReferralBonus(bonus.bonusINR);
   }).catch(e => toast(e.message, 'red'));
   if (document.getElementById('page-earner-pay').classList.contains('active')) {
     loadTierEngine();
@@ -2062,7 +2126,7 @@ function renderCoinPacks() {
       + '<div class="field"><span class="field-label">Base Coins</span><input type="number" min="1" value="' + esc(p.coins ?? '') + '" oninput="editPack(' + idx + ',\'coins\',Number(this.value))"></div>'
       + '<div class="field"><span class="field-label">Bonus Coins</span><input type="number" min="0" value="' + esc(p.bonus_coins ?? 0) + '" oninput="editPack(' + idx + ',\'bonus_coins\',Number(this.value))"></div>'
       + '<div class="field"><span class="field-label">Ribbon Tag</span><select onchange="editPack(' + idx + ',\'tag\',this.value)">'
-      + ['','POPULAR','BEST VALUE','STARTER','LIMITED'].map(t => '<option value="' + t + '"' + ((p.tag || '') === t ? ' selected' : '') + '>' + (t || 'None') + '</option>').join('')
+      + [{ value: '', label: 'None' }, { value: 'popular', label: 'Popular' }, { value: 'upsell', label: 'Upsell' }, { value: 'best_value', label: 'Best value' }, { value: 'whale', label: 'Whale' }, { value: 'fresher', label: 'Fresher' }].map(t => '<option value="' + t.value + '"' + ((p.tag || '') === t.value ? ' selected' : '') + '>' + t.label + '</option>').join('')
       + '</select></div>'
       + '</div>'
       + '<div class="pack-summary ' + (sum.warn ? 'warn' : '') + '" id="pack-sum-' + idx + '">' + sum.text + '</div>'
@@ -2115,7 +2179,7 @@ function movePack(idx, dir) {
   const order = COIN_PACKS.filter(p => p.id).map((p, i) => ({ id: p.id, sort_order: i + 1 }));
   renderCoinPacks();
   if (order.length) {
-    api('/api/admin/coin-packs/reorder', { method: 'POST', body: { order } })
+    api('/api/admin/config/coin-packs-order', { method: 'PUT', needReason: 'Reorder coin packs', body: { ids: order.map(item => item.id) } })
       .then(() => toast('Pack order updated'))
       .catch(e => toast(e.message, 'red'));
   }
@@ -2128,18 +2192,18 @@ function savePack(idx) {
     return;
   }
   const payload = {
-    name: p.name.trim(),
-    price_inr: Number(p.price_inr),
+    label: p.name.trim(),
+    inr: Math.round(Number(p.price_inr) * 100),
     coins: Number(p.coins),
-    bonus_coins: Number(p.bonus_coins || 0),
-    tag: p.tag || null,
-    is_active: p.is_active !== false,
-    sort_order: idx + 1,
+    bonus: Number(p.bonus_coins || 0),
+    tag: p.tag || '',
+    active: p.is_active !== false,
+    sort: idx + 1,
   };
   promptReason((p.id ? 'Update' : 'Create') + ' Coin Pack "' + payload.name + '"',
     inr(payload.price_inr) + ' for ' + fmt(payload.coins + payload.bonus_coins) + ' total coins',
     'Save Pack', 'btn-primary', reason => {
-      const url = p.id ? ('/api/admin/coin-packs/' + p.id) : '/api/admin/coin-packs';
+      const url = p.id ? ('/api/admin/config/coin-packs/' + encodeURIComponent(p.id)) : '/api/admin/config/coin-packs';
       const method = p.id ? 'PATCH' : 'POST';
       api(url, { method, body: Object.assign({ reason }, payload) })
         .then(() => { closeModal(); toast('Coin pack saved'); loadSettings(); })
@@ -2151,7 +2215,7 @@ function deletePack(idx) {
   const p = COIN_PACKS[idx];
   if (!p || !p.id) return;
   promptReason('Delete Coin Pack "' + p.name + '"', 'Existing user coin balances are unaffected, but users will no longer see this pack.', 'Delete Pack', 'btn-danger', reason => {
-    api('/api/admin/coin-packs/' + p.id, { method: 'DELETE', body: { reason } })
+    api('/api/admin/config/coin-packs/' + encodeURIComponent(p.id), { method: 'DELETE', body: { reason } })
       .then(() => { closeModal(); toast('Coin pack deleted'); loadSettings(); })
       .catch(e => toast(e.message, 'red'));
   });
@@ -2161,110 +2225,99 @@ function renderPayerRates(r) {
   const el = document.getElementById('cfg-payer-body');
   if (!el) return;
   el.innerHTML = '<div class="field-grid">'
-    + '<div class="field"><label class="field-label">Audio Call — Normal (coins/min)</label><input id="pr-audio" type="number" value="' + esc(r.audio_coins_per_min ?? 20) + '"></div>'
-    + '<div class="field"><label class="field-label">Audio Call — Busy Surge (coins/min)</label><input id="pr-audio-surge" type="number" value="' + esc(r.audio_surge_coins_per_min ?? 25) + '"></div>'
-    + '<div class="field"><label class="field-label">Video Call — Normal (coins/min)</label><input id="pr-video" type="number" value="' + esc(r.video_coins_per_min ?? 40) + '"></div>'
-    + '<div class="field"><label class="field-label">Video Call — Busy Surge (coins/min)</label><input id="pr-video-surge" type="number" value="' + esc(r.video_surge_coins_per_min ?? 50) + '"></div>'
-    + '<div class="field"><label class="field-label">Single Paid Message (coins)</label><input id="pr-msg" type="number" value="' + esc(r.message_coins ?? 5) + '"></div>'
+    + '<div class="field"><label class="field-label">Audio — Standard (coins/min)</label><input id="pr-audio" type="number" value="' + esc(r.audio?.standard ?? 25) + '"></div>'
+    + '<div class="field"><label class="field-label">Audio — Surge (coins/min)</label><input id="pr-audio-surge" type="number" value="' + esc(r.audio?.surge ?? 30) + '"></div>'
+    + '<div class="field"><label class="field-label">Video — Standard (coins/min)</label><input id="pr-video" type="number" value="' + esc(r.video?.standard ?? 100) + '"></div>'
+    + '<div class="field"><label class="field-label">Video — Surge (coins/min)</label><input id="pr-video-surge" type="number" value="' + esc(r.video?.surge ?? 120) + '"></div>'
+    + '<div class="field"><label class="field-label">Chat — Standard (coins/message)</label><input id="pr-msg" type="number" value="' + esc(r.chat?.standard ?? 5) + '"></div>'
+    + '<div class="field"><label class="field-label">Chat — Surge (coins/message)</label><input id="pr-msg-surge" type="number" value="' + esc(r.chat?.surge ?? 10) + '"></div>'
     + '</div><div class="field-actions"><button class="btn btn-primary btn-sm" onclick="savePayerRates()">Save caller rates</button></div>';
 }
 
 function savePayerRates() {
   const body = {
-    audio_coins_per_min: Number(document.getElementById('pr-audio').value),
-    audio_surge_coins_per_min: Number(document.getElementById('pr-audio-surge').value),
-    video_coins_per_min: Number(document.getElementById('pr-video').value),
-    video_surge_coins_per_min: Number(document.getElementById('pr-video-surge').value),
-    message_coins: Number(document.getElementById('pr-msg').value),
+    audio: { standard: Number(document.getElementById('pr-audio').value), surge: Number(document.getElementById('pr-audio-surge').value) },
+    video: { standard: Number(document.getElementById('pr-video').value), surge: Number(document.getElementById('pr-video-surge').value) },
+    chat: { standard: Number(document.getElementById('pr-msg').value), surge: Number(document.getElementById('pr-msg-surge').value) },
   };
   promptReason('Update Caller Coin Rates', 'Applies immediately to all new calls and paid messages.', 'Save Rates', 'btn-primary', reason => {
-    api('/api/admin/pricing-config/rates', { method: 'PUT', body: Object.assign({ reason }, body) })
+    api('/api/admin/config/payer-rates', { method: 'PATCH', body: Object.assign({ reason }, body) })
       .then(() => { closeModal(); toast('Caller rates updated'); loadSettings(); })
       .catch(e => toast(e.message, 'red'));
   });
 }
 
-function renderPriceBoost(b) {
-  const el = document.getElementById('cfg-price-boost-body');
+function renderSchedule(elId, slots, kind) {
+  const el = document.getElementById(elId);
   if (!el) return;
-  el.innerHTML = '<div class="field-grid">'
-    + '<div class="field"><label class="field-label">Multiplier (e.g. 1.25)</label><input id="pb-mult" type="number" step="0.05" min="1" max="3" value="' + esc(b.multiplier ?? 1.2) + '"></div>'
-    + '<div class="field"><label class="field-label">Start Hour (IST, 0–23)</label><input id="pb-start" type="number" min="0" max="23" value="' + esc(b.start_hour_ist ?? 20) + '"></div>'
-    + '<div class="field"><label class="field-label">End Hour (IST, 0–23)</label><input id="pb-end" type="number" min="0" max="23" value="' + esc(b.end_hour_ist ?? 23) + '"></div>'
-    + '</div><div class="field-actions"><button class="btn btn-primary btn-sm" onclick="savePriceBoost()">Save peak pricing</button></div>';
+  const isPayer = kind === 'price';
+  const id = isPayer ? 'price-boost-slots' : 'earner-boost-slots';
+  el.innerHTML = '<div class="field"><label class="field-label">IST schedule slots (JSON)</label>'
+    + '<textarea id="' + id + '" rows="5" style="width:100%;font-family:monospace">' + esc(JSON.stringify(slots, null, 2)) + '</textarea>'
+    + '<div class="field-hint">Each slot: {"from":"HH:MM","to":"HH:MM","multiplier":1.2}. Use [] to disable.</div></div>'
+    + '<div class="field-actions"><button class="btn btn-primary btn-sm" onclick="saveSchedule(\'' + kind + '\')">Save schedule</button></div>';
 }
 
-function savePriceBoost() {
-  const body = {
-    multiplier: Number(document.getElementById('pb-mult').value),
-    start_hour_ist: Number(document.getElementById('pb-start').value),
-    end_hour_ist: Number(document.getElementById('pb-end').value),
-  };
-  promptReason('Update Peak-Hour Price Boost', 'Applies when PEAK_PRICE_BOOST_ENABLED switch is ON.', 'Save', 'btn-primary', reason => {
-    api('/api/admin/pricing-config/price-boost', { method: 'PUT', body: Object.assign({ reason }, body) })
-      .then(() => { closeModal(); toast('Peak pricing updated'); loadSettings(); })
+function saveSchedule(kind) {
+  const isPayer = kind === 'price';
+  const textarea = document.getElementById(isPayer ? 'price-boost-slots' : 'earner-boost-slots');
+  let slots;
+  try {
+    slots = JSON.parse(textarea.value);
+  } catch (e) {
+    toast('Invalid JSON: ' + e.message, 'red');
+    return;
+  }
+  if (!Array.isArray(slots)) { toast('Schedule must be a JSON array', 'red'); return; }
+  const path = isPayer ? '/api/admin/config/price-boost-schedule' : '/api/admin/config/boost-schedule';
+  promptReason('Update ' + (isPayer ? 'Payer Price' : 'Earner Pay') + ' Schedule', 'This schedule takes effect for new calls.', 'Save schedule', 'btn-primary', reason => {
+    api(path, { method: 'PUT', body: { slots, reason } })
+      .then(() => { closeModal(); toast('Schedule updated'); loadSettings(); })
       .catch(e => toast(e.message, 'red'));
   });
+}
+
+function renderPriceBoost(slots) {
+  const el = document.getElementById('cfg-price-boost-body');
+  if (!el) return;
+  renderSchedule('cfg-price-boost-body', slots, 'price');
 }
 
 function renderEarnerChatRate(c) {
   const el = document.getElementById('cfg-earner-chat-body');
   if (!el) return;
   el.innerHTML = '<div class="field-grid">'
-    + '<div class="field"><label class="field-label">Earner Pay per Paid Message (paise)</label><input id="ec-paise" type="number" min="0" value="' + esc(c.message_paise ?? 50) + '"><div class="field-hint">Credited to earner on every paid message received</div></div>'
+    + '<div class="field"><label class="field-label">Earner Pay per Paid Message (paise)</label><input id="ec-paise" type="number" min="0" value="' + esc(c.message_paise ?? 5) + '"><div class="field-hint">Credited to earner on every paid message received</div></div>'
     + '</div><div class="field-actions"><button class="btn btn-primary btn-sm" onclick="saveEarnerChatRate()">Save chat pay</button></div>';
 }
 
 function saveEarnerChatRate() {
   const message_paise = Number(document.getElementById('ec-paise').value);
   promptReason('Update Earner Chat Pay', 'New rate: ' + message_paise + ' paise per paid message', 'Save', 'btn-primary', reason => {
-    api('/api/admin/pricing-config/earner-chat', { method: 'PUT', body: { message_paise, reason } })
+    api('/api/admin/config/earner-chat-rate', { method: 'PATCH', body: { ratePaise: message_paise, reason } })
       .then(() => { closeModal(); toast('Chat pay updated'); loadSettings(); })
       .catch(e => toast(e.message, 'red'));
   });
 }
 
-function renderHappyHourBoost(h) {
+function renderHappyHourBoost(slots) {
   const el = document.getElementById('cfg-boost-body');
   if (!el) return;
-  el.innerHTML = '<div class="field-grid">'
-    + '<div class="field"><label class="field-label">Earner Pay Multiplier (e.g. 1.2)</label><input id="hh-mult" type="number" step="0.05" min="1" max="3" value="' + esc(h.multiplier ?? 1.2) + '"></div>'
-    + '<div class="field"><label class="field-label">Start Hour (IST, 0–23)</label><input id="hh-start" type="number" min="0" max="23" value="' + esc(h.start_hour_ist ?? 21) + '"></div>'
-    + '<div class="field"><label class="field-label">End Hour (IST, 0–23)</label><input id="hh-end" type="number" min="0" max="23" value="' + esc(h.end_hour_ist ?? 23) + '"></div>'
-    + '</div><div class="field-actions"><button class="btn btn-primary btn-sm" onclick="saveHappyHourBoost()">Save happy hour</button></div>';
+  renderSchedule('cfg-boost-body', slots, 'earner');
 }
 
-function saveHappyHourBoost() {
-  const body = {
-    multiplier: Number(document.getElementById('hh-mult').value),
-    start_hour_ist: Number(document.getElementById('hh-start').value),
-    end_hour_ist: Number(document.getElementById('hh-end').value),
-  };
-  promptReason('Update Happy-Hour Earner Boost', 'Applies when HAPPY_HOUR_BOOST_ENABLED switch is ON.', 'Save', 'btn-primary', reason => {
-    api('/api/admin/pricing-config/happy-hour', { method: 'PUT', body: Object.assign({ reason }, body) })
-      .then(() => { closeModal(); toast('Happy hour updated'); loadSettings(); })
-      .catch(e => toast(e.message, 'red'));
-  });
-}
-
-function renderReferralBonus(b) {
+function renderReferralBonus(bonusINR) {
   const el = document.getElementById('cfg-bonus-body');
   if (!el) return;
   el.innerHTML = '<div class="field-grid">'
-    + '<div class="field"><label class="field-label">New User Welcome Coins</label><input id="rb-welcome" type="number" min="0" value="' + esc(b.welcome_coins ?? 20) + '"><div class="field-hint">Granted on signup</div></div>'
-    + '<div class="field"><label class="field-label">Referral Bonus Coins (Referee)</label><input id="rb-referee" type="number" min="0" value="' + esc(b.referee_coins ?? 30) + '"><div class="field-hint">Extra coins when signing up with a referral code</div></div>'
-    + '<div class="field"><label class="field-label">Referral Bonus Coins (Referrer)</label><input id="rb-referrer" type="number" min="0" value="' + esc(b.referrer_coins ?? 50) + '"><div class="field-hint">Granted to referrer after referee\'s first paid call</div></div>'
-    + '</div><div class="field-actions"><button class="btn btn-primary btn-sm" onclick="saveReferralBonus()">Save welcome &amp; referral coins</button></div>';
+    + '<div class="field"><label class="field-label">Flat commission bonus (INR)</label><input id="bonus-inr" type="number" min="0" step="0.01" value="' + esc(bonusINR ?? 0) + '"><div class="field-hint">Added to qualifying payer coin-purchase commission events.</div></div>'
+    + '</div><div class="field-actions"><button class="btn btn-primary btn-sm" onclick="saveReferralBonus()">Save commission bonus</button></div>';
 }
 
 function saveReferralBonus() {
-  const body = {
-    welcome_coins: Number(document.getElementById('rb-welcome').value),
-    referee_coins: Number(document.getElementById('rb-referee').value),
-    referrer_coins: Number(document.getElementById('rb-referrer').value),
-  };
-  promptReason('Update Welcome & Referral Coins', 'Applies to new signups immediately.', 'Save', 'btn-primary', reason => {
-    api('/api/admin/pricing-config/referral-bonus', { method: 'PUT', body: Object.assign({ reason }, body) })
+  const bonusINR = Number(document.getElementById('bonus-inr').value);
+  promptReason('Update Commission Bonus', 'Applies to qualifying coin-purchase commission events.', 'Save', 'btn-primary', reason => {
+    api('/api/admin/config/bonus-commission', { method: 'PATCH', body: { bonusINR, reason } })
       .then(() => { closeModal(); toast('Referral bonuses updated'); loadSettings(); })
       .catch(e => toast(e.message, 'red'));
   });
@@ -2299,10 +2352,14 @@ function repTab(tab) {
 }
 
 function loadReports() {
-  api('/api/admin/reports/summary').then(s => {
-    const uCount = Number(s.user_pending || 0);
-    const pCount = Number(s.photo_open || 0);
-    const gCount = Number(s.gender_pending || 0);
+  Promise.all([
+    api('/api/admin/reports?status=pending'),
+    api('/api/admin/photo-reports?status=open'),
+    api('/api/admin/gender-investigations'),
+  ]).then(([userReports, photoReports, genderChecks]) => {
+    const uCount = (userReports.counts || []).reduce((sum, count) => sum + Number(count.n || 0), 0);
+    const pCount = Number(photoReports.count) || 0;
+    const gCount = (genderChecks.investigations || []).length + (genderChecks.appeals || []).length;
     const total = uCount + pCount + gCount;
 
     const mainBadge = document.getElementById('badge-rep');
@@ -2312,16 +2369,14 @@ function loadReports() {
     const tabs = document.getElementById('rep-tabs');
     const photoTab = tabs.querySelector('[data-tab="photo"]');
     const genderTab = tabs.querySelector('[data-tab="gender"]');
-    if (s.photo_enabled !== false) photoTab.style.display = '';
-    if (s.gender_enabled !== false) genderTab.style.display = '';
-    if (photoTab.style.display !== 'none' || genderTab.style.display !== 'none') {
-      tabs.style.display = 'flex';
-    }
+    photoTab.style.display = '';
+    genderTab.style.display = '';
+    tabs.style.display = 'flex';
 
     setTabCount('tab-count-user', uCount);
     setTabCount('tab-count-photo', pCount);
     setTabCount('tab-count-gender', gCount);
-  }).catch(() => {});
+  }).catch(e => toast(e.message, 'red'));
 
   loadUserReports();
 }
@@ -2338,7 +2393,7 @@ function loadUserReports() {
   if (UR_CAT) params.set('category', UR_CAT);
   api('/api/admin/reports?' + params).then(d => {
     const list = d.reports || [];
-    const counts = d.category_counts || {};
+    const counts = Object.fromEntries((d.counts || []).map(item => [item.category, item.n]));
     const cats = [
       { v: '', l: 'All' },
       { v: 'harassment', l: 'Harassment' },
@@ -2572,14 +2627,14 @@ let PS_DAYS = '0';
 bindSeg('ps-window', v => { PS_DAYS = v; loadPackSales(); });
 
 function loadPackSales() {
-  api('/api/admin/pack-sales?days=' + encodeURIComponent(PS_DAYS)).then(d => {
+  api('/api/admin/config/coin-packs/sales?days=' + encodeURIComponent(PS_DAYS)).then(d => {
     const s = d.summary || {};
     const packs = d.packs || [];
     document.getElementById('ps-tiles').innerHTML = [
       { l: 'Total Pack Revenue', v: inr(s.revenue_inr), s: fmt(s.purchases) + ' completed orders', c: 'green' },
-      { l: 'Unique Payers', v: fmt(s.unique_payers), s: fmt(s.new_payers) + ' first-time buyers', c: 'blue' },
-      { l: 'Repeat Buyers', v: fmt(s.repeat_buyers), s: s.repeat_rate_pct != null ? s.repeat_rate_pct + '% repeat rate' : '' },
-      { l: 'Avg Order Value', v: inr(s.aov_inr), s: fmt(s.total_coins_sold) + ' coins issued' },
+      { l: 'Unique Payers', v: fmt(s.payers), s: fmt(s.first_time_payers) + ' first-time buyers', c: 'blue' },
+      { l: 'First-time Payers', v: fmt(s.first_time_payers), s: 'First recorded coin-pack purchase' },
+      { l: 'Packs Tracked', v: fmt(packs.length), s: fmt(s.purchases) + ' purchases in this window' },
     ].map(t => '<div class="tile ' + (t.c || '') + '"><div class="tile-label">' + t.l + '</div><div class="tile-value">' + t.v + '</div><div class="tile-sub">' + t.s + '</div></div>').join('');
 
     const tbody = document.getElementById('ps-tbody');
@@ -2587,19 +2642,19 @@ function loadPackSales() {
       tbody.innerHTML = '<tr><td colspan="8"><div class="empty">No pack sales in this window.</div></td></tr>';
       return;
     }
-    const maxRev = Math.max(...packs.map(p => Number(p.revenue_inr) || 0), 1);
+    const maxRev = Math.max(...packs.map(p => Number(p.revenueInr) || 0), 1);
     tbody.innerHTML = packs.map(p => {
-      const pct = Math.round(((Number(p.revenue_inr) || 0) / maxRev) * 100);
+      const pct = Math.round(((Number(p.revenueInr) || 0) / maxRev) * 100);
       return '<tr>'
-        + '<td><div style="font-weight:600">' + esc(p.pack_name || 'Custom / Legacy') + '</div>'
-        + '<div style="font-size:11px;color:var(--muted)">' + inr(p.price_inr) + ' · ' + fmt(p.coins) + ' coins</div></td>'
-        + '<td>' + fmt(p.payers) + '</td>'
+        + '<td><div style="font-weight:600">' + esc(p.label || p.id || 'Custom / Legacy') + '</div>'
+        + '<div style="font-size:11px;color:var(--muted)">' + (p.priceInr == null ? '—' : inr(p.priceInr)) + (p.active ? ' · Active' : ' · Inactive') + '</div></td>'
+        + '<td>' + fmt(p.buyers) + '</td>'
         + '<td>' + fmt(p.purchases) + '</td>'
-        + '<td>' + fmt(p.new_payers) + '</td>'
-        + '<td>' + fmt(p.repeat_buyers) + '</td>'
-        + '<td><div style="font-weight:700">' + inr(p.revenue_inr) + '</div><div class="bar"><span style="width:' + pct + '%"></span></div></td>'
-        + '<td style="font-size:12px;color:var(--muted)">' + ts(p.last_purchased_at) + '</td>'
-        + '<td class="col-actions"><button class="btn btn-sm" onclick="openPackBuyers(\'' + esc(p.pack_id || '') + '\',\'' + esc(p.pack_name || 'Pack') + '\')">Buyers</button></td>'
+        + '<td>' + fmt(p.firstTime) + '</td>'
+        + '<td>' + fmt(p.repeatBuyers) + '</td>'
+        + '<td><div style="font-weight:700">' + inr(p.revenueInr) + '</div><div class="bar"><span style="width:' + pct + '%"></span></div></td>'
+        + '<td style="font-size:12px;color:var(--muted)">' + ts(p.lastAt) + '</td>'
+        + '<td class="col-actions"><button class="btn btn-sm" data-pack-id="' + esc(p.id || '') + '" data-pack-name="' + esc(p.label || p.id || 'Pack') + '" onclick="openPackBuyers(this.dataset.packId,this.dataset.packName)">Buyers</button></td>'
         + '</tr>';
     }).join('');
   }).catch(e => toast(e.message, 'red'));
@@ -2611,7 +2666,7 @@ function openPackBuyers(packId, packName) {
   document.getElementById('drawer').classList.add('open');
   document.getElementById('drawer-overlay').classList.add('open');
 
-  api('/api/admin/pack-sales/buyers?pack_id=' + encodeURIComponent(packId) + '&days=' + encodeURIComponent(PS_DAYS)).then(d => {
+  api('/api/admin/config/coin-packs/' + encodeURIComponent(packId) + '/buyers?days=' + encodeURIComponent(PS_DAYS)).then(d => {
     const buyers = d.buyers || [];
     if (!buyers.length) {
       document.getElementById('drawer-body').innerHTML = '<div class="empty">No buyers found.</div>';
@@ -2619,9 +2674,9 @@ function openPackBuyers(packId, packName) {
     }
     document.getElementById('drawer-body').innerHTML = buyers.map(b =>
       '<div style="padding:10px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">'
-      + '<div><div style="font-weight:600">' + esc(b.name || b.email || b.user_id) + '</div>'
-      + '<div style="font-size:11.5px;color:var(--muted)">' + fmt(b.orders) + ' order(s) · Last: ' + ts(b.last_at) + '</div></div>'
-      + '<div style="font-weight:700">' + inr(b.spent_inr) + '</div></div>'
+      + '<div><div style="font-weight:600">' + esc(b.name || b.email || b.user_uuid) + '</div>'
+      + '<div style="font-size:11.5px;color:var(--muted)">' + fmt(b.purchases) + ' purchase(s) · Last: ' + ts(b.last_at) + '</div></div>'
+      + '<div style="font-weight:700">' + inr(b.total_inr) + '</div></div>'
     ).join('');
   }).catch(e => { document.getElementById('drawer-body').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
 }
@@ -2629,26 +2684,33 @@ function openPackBuyers(packId, packName) {
 // ─── 9d. Money Overview ──────────────────────────────────────────────────────
 function loadMoney() {
   const feePct = Number(document.getElementById('money-fee').value) || 0;
-  api('/api/admin/money-overview?pg_fee_pct=' + encodeURIComponent(feePct)).then(m => {
-    document.getElementById('money-updated').textContent = 'Updated ' + new Date().toLocaleTimeString('en-IN');
+  api('/api/admin/finance/overview?feePct=' + encodeURIComponent(feePct)).then(m => {
+    const appliedFeePct = Number(m.feePct) || 0;
+    const received = m.received || {};
+    const companions = m.companions || {};
+    const referrers = m.referrers || {};
+    const customers = m.customers || {};
+    const surplus = Number(m.yoursInr) || 0;
+    const marginPct = Number(received.inr) > 0 ? (surplus / Number(received.inr) * 100).toFixed(1) : null;
+    document.getElementById('money-updated').textContent = 'Updated ' + new Date(m.asof).toLocaleTimeString('en-IN');
 
     document.getElementById('money-tiles').innerHTML = [
-      { l: 'Gross Cash Collected', v: inr(m.gross_collected_inr), s: fmt(m.completed_orders) + ' paid coin orders', c: 'green' },
-      { l: 'Net Cash In (ex-GST & PG)', v: inr(m.net_cash_in_inr), s: 'After GST & gateway fees', c: 'blue' },
-      { l: 'Total Payouts & Liabilities', v: inr(m.total_earner_obligation_inr), s: 'Paid + pending + unpaid earner balances' },
-      { l: 'Estimated Net Margin', v: inr(m.net_profit_inr), s: m.margin_pct != null ? m.margin_pct + '% net margin' : '', c: (m.net_profit_inr || 0) >= 0 ? 'green' : 'red' },
+      { l: 'Cash Collected', v: inr(received.inr), s: fmt(received.payments) + ' captured payments', c: 'green' },
+      { l: 'Earner Obligations', v: inr(companions.owedInr), s: 'Unpaid earnings, wallet, and pending payouts', c: 'blue' },
+      { l: 'Referrer Obligations', v: inr(referrers.owedInr), s: 'Balances and pending commissions' },
+      { l: 'Estimated Platform Surplus', v: inr(surplus), s: marginPct == null ? 'No captured receipts' : marginPct + '% of cash collected', c: surplus >= 0 ? 'green' : 'red' },
     ].map(t => '<div class="tile ' + (t.c || '') + '"><div class="tile-label">' + t.l + '</div><div class="tile-value">' + t.v + '</div><div class="tile-sub">' + t.s + '</div></div>').join('');
 
     const rows = [
-      { label: 'Gross Coin Pack Receipts', detail: 'All completed Razorpay/IAP coin purchases', amt: m.gross_collected_inr, cls: 'money-in' },
-      { label: 'Less: GST Collected on Coin Packs', detail: 'Remitted to tax authorities', amt: -(m.gst_inr || 0), cls: 'money-out' },
-      { label: 'Less: Payment Gateway Fees (' + feePct + '%)', detail: 'Estimated processor deduction', amt: -(m.pg_fee_inr || 0), cls: 'money-out' },
-      { label: 'Net Cash Inflow', detail: 'Available platform receipts after tax & PG', amt: m.net_cash_in_inr, rowCls: 'money-sub' },
-      { label: 'Less: Earner Withdrawals Paid', detail: 'Settled payouts via RazorpayX', amt: -(m.earner_paid_inr || 0), cls: 'money-out' },
-      { label: 'Less: Earner Withdrawals Pending / Processing', detail: 'Queued for bank/UPI transfer', amt: -(m.earner_pending_inr || 0), cls: 'money-out' },
-      { label: 'Less: Unwithdrawn Earner Balances', detail: 'Accrued earner earnings not yet requested', amt: -(m.earner_unpaid_balance_inr || 0), cls: 'money-out' },
-      { label: 'Less: Referral Commissions (Paid + Unpaid)', detail: 'Referrer share accrued & settled', amt: -(m.commission_total_inr || 0), cls: 'money-out' },
-      { label: 'Net Platform Surplus (Cash Basis)', detail: 'Before unspent caller coin liability', amt: m.net_profit_inr, rowCls: 'money-final' },
+      { label: 'Captured Payment Receipts', detail: fmt(received.payments) + ' captured payments', amt: received.inr, cls: 'money-in' },
+      { label: 'Less: Earner Withdrawals Paid', detail: fmt(companions.paidWithdrawals) + ' paid withdrawals, net of TDS', amt: -(companions.paidOutNetInr || 0), cls: 'money-out' },
+      { label: 'Less: TDS Withheld', detail: 'Tax withheld from paid earner withdrawals', amt: -(companions.tdsHeldInr || 0), cls: 'money-out' },
+      { label: 'Less: Referrer Commissions Paid', detail: 'Settled referral commissions', amt: -(referrers.paidOutInr || 0), cls: 'money-out' },
+      { label: 'Less: Earner Obligations', detail: 'Unpaid earnings, wallet balance, and pending withdrawals', amt: -(companions.owedInr || 0), cls: 'money-out' },
+      { label: 'Less: Referrer Obligations', detail: 'Referral balances and pending commissions', amt: -(referrers.owedInr || 0), cls: 'money-out' },
+      { label: 'Less: Unspent Customer Coins', detail: fmt(customers.unusedCoins) + ' coins held by ' + fmt(customers.holders) + ' users', amt: -(customers.unusedCoinsInr || 0), cls: 'money-out' },
+      { label: 'Less: Estimated Gateway Fees (' + appliedFeePct + '%)', detail: 'Estimate based on captured receipts', amt: -(m.gatewayFeesInr || 0), cls: 'money-out' },
+      { label: 'Estimated Platform Surplus', detail: 'Cash remaining after listed payouts, obligations, liabilities, and estimated fees', amt: m.yoursInr, rowCls: 'money-final' },
     ];
 
     document.getElementById('money-tbody').innerHTML = rows.map(r =>
@@ -2660,9 +2722,10 @@ function loadMoney() {
 
     document.getElementById('money-notes').innerHTML =
       '<div style="font-size:12px;color:var(--muted);line-height:1.6">'
-      + '<strong>Unspent Caller Coin Liability:</strong> ' + fmt(m.unspent_user_coins) + ' coins currently held in user wallets '
-      + '(approx. <strong>' + inr(m.unspent_coin_liability_inr) + '</strong> at configured coin value). '
-      + 'TDS withheld to date: <strong>' + inr(m.tds_withheld_inr) + '</strong>.'
+      + '<strong>Unspent Customer Coins:</strong> ' + fmt(customers.unusedCoins) + ' coins held by ' + fmt(customers.holders) + ' users '
+      + '(estimated liability <strong>' + inr(customers.unusedCoinsInr) + '</strong>; estimated value per coin ' + inr(customers.inrPerCoin) + '). '
+      + 'TDS withheld from paid earner withdrawals: <strong>' + inr(companions.tdsHeldInr) + '</strong>. '
+      + 'Paddle receipts are not included in this INR overview.'
       + '</div>';
   }).catch(e => toast(e.message, 'red'));
 }

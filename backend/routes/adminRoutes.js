@@ -633,7 +633,7 @@ router.get('/withdrawals', async (req, res) => {
          wr.upi_id, wr.bank_account, wr.ifsc_code, wr.account_holder_name,
          wr.hold_until, wr.flagged_for_review, wr.flagged_reason,
          wr.flag_reviewed_by, wr.flag_reviewed_at, wr.flag_review_note,
-         wr.str_reference, wr.str_filed_at,
+         wr.utr_reference, wr.utr_filed_at,
          wr.razorpay_payout_id,
          wr.admin_note, wr.created_at, wr.paid_at, wr.failed_at,
          u.uuid AS earner_uuid, u.name AS earner_name, u.email AS earner_email,
@@ -643,7 +643,7 @@ router.get('/withdrawals', async (req, res) => {
       WHERE ($1::text IS NULL OR wr.status = $1)
         AND ($2::text IS NULL OR wr.payout_type = $2)
         AND ($3::boolean IS FALSE OR wr.flagged_for_review = TRUE)
-        AND ($4::boolean IS FALSE OR (wr.flagged_for_review = TRUE AND wr.str_reference IS NULL))
+        AND ($4::boolean IS FALSE OR (wr.flagged_for_review = TRUE AND wr.utr_reference IS NULL))
         AND ($5::int    IS NULL   OR wr.amount_paise > $5)
       ORDER BY wr.created_at DESC
       LIMIT $6 OFFSET $7`,
@@ -655,7 +655,7 @@ router.get('/withdrawals', async (req, res) => {
         WHERE ($1::text IS NULL OR wr.status = $1)
           AND ($2::text IS NULL OR wr.payout_type = $2)
           AND ($3::boolean IS FALSE OR wr.flagged_for_review = TRUE)
-          AND ($4::boolean IS FALSE OR (wr.flagged_for_review = TRUE AND wr.str_reference IS NULL))
+          AND ($4::boolean IS FALSE OR (wr.flagged_for_review = TRUE AND wr.utr_reference IS NULL))
           AND ($5::int    IS NULL   OR wr.amount_paise > $5)`,
       [status, payoutType, flagged, strUnfiled, amountGt]
     );
@@ -1053,7 +1053,7 @@ router.patch('/withdrawals/:id/release-flag', async (req, res) => {
       `UPDATE withdrawal_requests
           SET flagged_for_review = FALSE, flag_reviewed_by = $2, flag_reviewed_at = NOW(), flag_review_note = $3
         WHERE id = $1 AND flagged_for_review = TRUE AND status = 'pending'
-        RETURNING id, flagged_reason, str_reference`,
+        RETURNING id, flagged_reason, utr_reference`,
       [id, adminActor(req), note]
     );
     if (rows.length === 0) {
@@ -1062,7 +1062,7 @@ router.patch('/withdrawals/:id/release-flag', async (req, res) => {
     }
     await recordAdminAction(client, req, {
       action: 'withdrawal_release_flag', targetType: 'withdrawal', targetId: id, reason: note,
-      details: { flagged_reason: rows[0].flagged_reason, str_reference: rows[0].str_reference },
+      details: { flagged_reason: rows[0].flagged_reason, utr_reference: rows[0].utr_reference },
     });
     await client.query('COMMIT');
     res.json({ success: true, id, flagged_for_review: false, reviewed_by: adminActor(req) });
@@ -1086,7 +1086,7 @@ router.patch('/withdrawals/:id/str-filed', async (req, res) => {
     const { rows } = await pgPool.query(
       `UPDATE withdrawal_requests
           SET str_reference = $1, str_filed_at = NOW()
-        WHERE id = $2 AND str_reference IS NULL
+        WHERE id = $2 AND utr_reference IS NULL
         RETURNING id`,
       [fiu_reference, parseInt(req.params.id)]
     );
@@ -1096,7 +1096,7 @@ router.patch('/withdrawals/:id/str-filed', async (req, res) => {
     await recordAdminAction(pgPool, req, {
       action: 'withdrawal_str_filed', targetType: 'withdrawal', targetId: rows[0].id, reason: String(fiu_reference).slice(0, 50),
     });
-    res.json({ success: true, str_reference: fiu_reference });
+    res.json({ success: true, utr_reference: fiu_reference });
   } catch (err) {
     console.error('[admin/withdrawals/:id/str-filed]', err.message);
     res.status(500).json({ error: 'Internal server error' });
@@ -1189,6 +1189,90 @@ router.post('/withdrawals/batch-process-daily', async (req, res) => {
 });
 
 // ── (part 1 ends here — continues in part 2) ──
+
+// GET /api/admin/users
+// Supports ?page, ?limit, ?q, ?status and ?role for the admin users table.
+const ADMIN_USER_COLUMNS = `
+  uuid AS id,
+  name,
+  email,
+  phone_number AS phone,
+  CASE
+    WHEN account_type = 'admin' THEN 'admin'
+    WHEN is_earner THEN 'earner'
+    ELSE 'user'
+  END AS role,
+  COALESCE(account_status, 'active') AS status,
+  coin_balance,
+  total_calls,
+  created_at
+`;
+
+router.get('/users', async (req, res) => {
+  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+  const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 25));
+  const search = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+  const status = typeof req.query.status === 'string' ? req.query.status : '';
+  const role = typeof req.query.role === 'string' ? req.query.role : '';
+
+  if (status && !['active', 'suspended', 'banned'].includes(status)) {
+    return res.status(400).json({ error: 'status must be active, suspended or banned' });
+  }
+  if (role && !['user', 'earner', 'admin'].includes(role)) {
+    return res.status(400).json({ error: 'role must be user, earner or admin' });
+  }
+
+  const filters = [];
+  const values = [];
+  if (search) {
+    values.push(`%${search}%`);
+    filters.push(`(name ILIKE $${values.length} OR email ILIKE $${values.length}
+      OR phone_number ILIKE $${values.length} OR uuid::text ILIKE $${values.length})`);
+  }
+  if (status) {
+    values.push(status);
+    filters.push(`COALESCE(account_status, 'active') = $${values.length}`);
+  }
+  if (role) {
+    values.push(role);
+    filters.push(`CASE WHEN account_type = 'admin' THEN 'admin'
+      WHEN is_earner THEN 'earner' ELSE 'user' END = $${values.length}`);
+  }
+  const where = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
+
+  try {
+    const [usersResult, countResult] = await Promise.all([
+      pgPool.query(
+        `SELECT ${ADMIN_USER_COLUMNS} FROM users ${where}
+         ORDER BY created_at DESC NULLS LAST, id DESC
+         LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
+        [...values, limit, (page - 1) * limit]
+      ),
+      pgPool.query(`SELECT COUNT(*)::int AS total FROM users ${where}`, values),
+    ]);
+    res.json({ users: usersResult.rows, total: countResult.rows[0].total, page, limit });
+  } catch (err) {
+    console.error('[admin/users]', err.message);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// GET /api/admin/users/:userId
+router.get('/users/:userId', async (req, res) => {
+  const { userId } = req.params;
+  if (!UUID_RE.test(userId)) return res.status(400).json({ error: 'userId must be a user uuid' });
+  try {
+    const { rows } = await pgPool.query(
+      `SELECT ${ADMIN_USER_COLUMNS} FROM users WHERE uuid = $1`,
+      [userId]
+    );
+    if (!rows.length) return res.status(404).json({ error: 'User not found' });
+    res.json({ user: rows[0] });
+  } catch (err) {
+    console.error('[admin/users/:userId]', err.message);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
 
 // PATCH /api/admin/users/:userId/kyc
 // Body: { action: 'approve' | 'reject' | 'revoke', note?: string }
@@ -1519,7 +1603,7 @@ router.get('/reports/str-candidates', async (req, res) => {
          wr.amount_paise, (wr.amount_paise / 100.0) AS amount_inr,
          wr.flagged_reason, wr.flagged_for_review,
          wr.flag_reviewed_by, wr.flag_reviewed_at,
-         wr.str_reference, wr.str_filed_at,
+         wr.utr_reference, wr.utr_filed_at,
          wr.created_at
        FROM withdrawal_requests wr
        JOIN users u ON u.uuid = wr.user_uuid
@@ -1532,12 +1616,12 @@ router.get('/reports/str-candidates', async (req, res) => {
     const rows = raw.map(r => ({ ...r, pan_number: maskPan(r.pan_number) }));
 
     if (req.query.format === 'csv') {
-      const header = 'withdrawal_id,earner_name,pan_number,amount_inr,flagged_reason,flag_reviewed_by,flag_reviewed_at,str_reference,str_filed_at,created_at';
+      const header = 'withdrawal_id,earner_name,pan_number,amount_inr,flagged_reason,flag_reviewed_by,flag_reviewed_at,utr_reference,utr_filed_at,created_at';
       const csvRows = rows.map(r =>
         [r.withdrawal_id, csvCell(r.earner_name), csvCell(r.pan_number),
          r.amount_inr, csvCell(r.flagged_reason),
          csvCell(r.flag_reviewed_by), r.flag_reviewed_at ? new Date(r.flag_reviewed_at).toISOString() : '',
-         csvCell(r.str_reference), r.str_filed_at || '', r.created_at].join(',')
+         csvCell(r.utr_reference), r.utr_filed_at || '', r.created_at].join(',')
       );
       res.setHeader('Content-Type', 'text/csv');
       res.setHeader('Content-Disposition', 'attachment; filename="str-candidates.csv"');
@@ -1633,7 +1717,7 @@ router.get('/reports/monthly-compliance', async (req, res) => {
          COUNT(*) FILTER (WHERE status = 'rejected')::int AS rejected,
          COUNT(*) FILTER (WHERE status = 'cancelled')::int AS cancelled,
          COUNT(*) FILTER (WHERE flagged_for_review = TRUE OR flag_reviewed_at IS NOT NULL)::int AS flagged,
-         COUNT(*) FILTER (WHERE str_reference IS NOT NULL)::int AS str_filed,
+         COUNT(*) FILTER (WHERE utr_reference IS NOT NULL)::int AS str_filed,
          SUM(tds_deducted_paise)::bigint AS total_tds_paise
        FROM withdrawal_requests
        WHERE created_at >= $1::timestamptz AND created_at < $2::timestamptz`,
@@ -2348,7 +2432,7 @@ router.get('/withdrawals/:id/audit', async (req, res) => {
               wr.fee_paise, wr.tds_deducted_paise, wr.net_amount_inr, wr.upi_id, wr.bank_account, wr.ifsc_code,
               wr.account_holder_name, wr.razorpay_payout_id, wr.razorpay_fund_account_id, wr.hold_until,
               wr.flagged_for_review, wr.flagged_reason, wr.flag_reviewed_by, wr.flag_reviewed_at, wr.flag_review_note,
-              wr.str_reference, wr.str_filed_at, wr.rate_snapshot, wr.minutes_snapshot, wr.tier_key_locked,
+              wr.utr_reference, wr.utr_filed_at, wr.rate_snapshot, wr.minutes_snapshot, wr.tier_key_locked,
               wr.admin_note, wr.created_at, wr.processed_at, wr.paid_at, wr.failed_at, wr.rejected_at, wr.cancelled_at
        FROM withdrawal_requests wr
        JOIN users u ON u.uuid = wr.user_uuid
@@ -3034,7 +3118,7 @@ router.get('/finance/overview', async (req, res) => {
 
   try {
     const tierService = require('../services/tierService');
-    const [recv, paid, pending, minutes, wallet, refBal, payerRefBal, commission, coins, paddle] = await Promise.all([
+    const [recv, paid, pending, minutes, wallet, refBal, payerRefBal, commission, coins] = await Promise.all([
       q(`SELECT COALESCE(SUM(amount_inr) FILTER (WHERE status = 'captured'), 0)::float AS received,
                 COUNT(*) FILTER (WHERE status = 'captured')::int AS payments,
                 COALESCE(SUM(coins_credited) FILTER (WHERE status = 'captured'), 0)::float AS coins,
@@ -3062,7 +3146,6 @@ router.get('/finance/overview', async (req, res) => {
                 COUNT(*) FILTER (WHERE status IN ('pending', 'approved'))::int AS pending_n
          FROM commission_withdrawals`),
       q(`SELECT COALESCE(SUM(coin_balance), 0)::float AS coins, COUNT(*) FILTER (WHERE coin_balance > 0)::int AS holders FROM users`),
-      q(`SELECT COALESCE(SUM(amount_usd), 0)::float AS usd FROM paddle_transactions WHERE status = 'completed'`),
     ]);
 
     const received = recv[0].received;
@@ -3089,7 +3172,7 @@ router.get('/finance/overview', async (req, res) => {
       received: {
         inr: r2(received), payments: recv[0].payments, refundedInr: r2(recv[0].refunded),
         last24hInr: r2(recv[0].last_24h), last7dInr: r2(recv[0].last_7d), last30dInr: r2(recv[0].last_30d),
-        paddleUsdNotIncluded: r2(paddle[0].usd),
+        paddleUsdNotIncluded: null,
       },
       companions: {
         paidOutNetInr: r2(paid[0].net), paidWithdrawals: paid[0].n, tdsHeldInr: r2(paid[0].tds), feesKeptInr: r2(paid[0].fees),
