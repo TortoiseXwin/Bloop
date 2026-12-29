@@ -25,10 +25,9 @@ import { TierStar } from '../shared/TierStar';
 import useDemandBoost, { formatSlotTime } from '../../hooks/useDemandBoost';
 
 /* Earner search status - expanded. Offline = setup (pick modes, then Start matching or wait for the
-   countdown); live = searching. Full page on /earner-standby (shrinks to EarnerSearchPill);
+   countdown); live = searching. The full page stays open while searching; the pill is shown on other routes.
    `embedded` on the Calls page fills the content area between the navs and never shrinks. */
 
-const AUTO_MINIMISE_MS = 60_000;
 const SETUP_SECS = 5;
 const ALL_ON = { audio: true, video: true, chat: true };
 const BRAND = '#f43f5e';
@@ -537,7 +536,6 @@ export default function EarnerSearchPanel({ embedded = false }) {
   const [prefs, setPrefs] = useState(getStoredPrefs);
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [openPick, setOpenPick] = useState(null); // 'purpose' | 'mood' dropdown
-  const [kick, setKick] = useState(0);
   const [stats, setStats] = useState(null);
   // Embedded (calls page) offline = a single "Go online" landing; setup only appears after that tap.
   const [landing, setLanding] = useState(embedded && !setupReq);
@@ -634,13 +632,6 @@ export default function EarnerSearchPanel({ embedded = false }) {
     return () => clearTimeout(id);
   }, [phase, countdown, prefsOpen, openPick, starting, draftOn]);
   const restartCountdown = () => setCountdown(n => (n == null ? n : SETUP_SECS));
-
-  // Full page shrinks to the pill after a minute (any tap restarts it); embedded never shrinks.
-  useEffect(() => {
-    if (embedded || phase !== 'searching' || prefsOpen || openPick) return;
-    const id = setTimeout(minimise, AUTO_MINIMISE_MS);
-    return () => clearTimeout(id);
-  }, [embedded, phase, prefsOpen, openPick, kick, av.avail, safeMode, minimise]);
 
   const stop = () => { av.goOffline(); minimise(); };
 
@@ -771,7 +762,7 @@ export default function EarnerSearchPanel({ embedded = false }) {
   );
 
   const frame = (
-    <div onPointerDown={() => setKick(k => k + 1)} className={embedded ? undefined : 'esp-frame'}
+    <div className={embedded ? undefined : 'esp-frame'}
       style={{ position: 'relative', width: '100%', background: c.bg, color: c.ink, fontFamily: 'inherit', WebkitFontSmoothing: 'antialiased' , paddingBottom: embedded ? 'calc(68px + env(safe-area-inset-bottom))' : undefined   }}>
       <style>{`
         .esp-frame { min-height: 100dvh; }
