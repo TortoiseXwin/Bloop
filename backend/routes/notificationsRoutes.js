@@ -69,9 +69,8 @@ router.put('/:id(\\d{1,9})/read', authenticate, async (req, res) => {
 // GET /api/notifications/vapid-public-key
 // Returns the VAPID public key so the frontend can subscribe to push.
 router.get('/vapid-public-key', (req, res) => {
-  const key = process.env.VAPID_PUBLIC_KEY;
-  if (!key) return res.status(503).json({ error: 'Push notifications not configured' });
-  res.json({ publicKey: key });
+  const key = process.env.VAPID_PUBLIC_KEY?.trim();
+  res.json({ enabled: Boolean(key), publicKey: key || null });
 });
 
 // POST /api/notifications/device-token

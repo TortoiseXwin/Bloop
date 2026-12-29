@@ -22,9 +22,10 @@ export async function subscribeToPush() {
     let sub = await reg.pushManager.getSubscription();
     if (!sub) {
       const { data } = await notificationsAPI.getVapidPublicKey();
+      if (!data?.publicKey) return false;
       sub = await reg.pushManager.subscribe({
         userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(data.publickey),
+        applicationServerKey: urlBase64ToUint8Array(data.publicKey),
       });
     }
 

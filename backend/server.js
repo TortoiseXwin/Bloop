@@ -340,8 +340,6 @@ io.on('connection', (socket) => {
 const { setupSockets } = require('./sockets/index');
 const { setupApp } = require('./app');
 
-// Temporarily disabled because matchmakingService.js is empty in this checkout.
-// mm.setDependencies(pgPool, redisClient, io);
 eqsService.setDependencies(pgPool, redisClient);
 pssService.setDependencies(pgPool, redisClient);
 // setInterval(() => runLocked(redisClient, 'lock:sweep:stale-earners', 25, () =>
@@ -458,6 +456,7 @@ async function connectDatabaseAndCache() {
 }
 
 if (require.main === module) connectDatabaseAndCache().then(async () => {
+    mm.setDependencies(pgPool, redisClient, io);
     setupApp(app, { pgPool, redisClient, io, metrics, slowQueryLog, isCorsAllowed });
     httpServer.listen(PORT, () => {
         console.log(`[Startup] Server is running on port ${PORT}`);

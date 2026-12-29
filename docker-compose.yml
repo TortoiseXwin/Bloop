@@ -73,6 +73,7 @@ services:
       - "3000:3000"
     environment:
       VITE_API_TARGET: http://api:5000
+      VITE_HMR_CLIENT_PORT: ${VITE_HMR_CLIENT_PORT:-443}
     volumes:
       - ./frontend:/app
       - /app/node_modules

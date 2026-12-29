@@ -21,7 +21,7 @@ export default defineConfig({
     // Permit tunnel subdomains without allowing arbitrary hosts.
     allowedHosts: ['.ngrok-free.dev', '.trycloudflare.com', '.hellofrnd.com'],
     hmr: {
-      clientPort: 3000,
+      clientPort: Number(process.env.VITE_HMR_CLIENT_PORT || 3000),
     },
     watch: {
       // Use polling so file changes from Windows host are detected inside the Linux container

@@ -507,7 +507,7 @@ router.post('/coins/razorpay/create-order', authenticate, guestGuard, coinPayLim
     const { nanoid } = require('nanoid');
 
     const order = await razorpay.orders.create({
-      amount: pack.inr,   // already in paise
+      amount: pack.lar,   // already in paise
       currency: 'INR',
       receipt: `coin_${nanoid(10)}`,
       notes: { bloopUserId: String(req.user.id), packId },
@@ -518,10 +518,10 @@ router.post('/coins/razorpay/create-order', authenticate, guestGuard, coinPayLim
       `INSERT INTO razorpay_transactions (user_uuid, razorpay_order_id, pack_id, pack_label, amount_inr, coins_credited, status)
        VALUES ($1, $2, $3, $4, $5, $6, 'created')
        ON CONFLICT (razorpay_order_id) DO NOTHING`,
-      [req.user.id, order.id, packId, pack.label, (pack.inr / 100).toFixed(2), pack.coins + (pack.bonus || 0)]
+      [req.user.id, order.id, packId, pack.label, (pack.lar / 100).toFixed(2), pack.coins + (pack.bonus || 0)]
     );
 
-    res.json({ orderId: order.id, keyId, amount: pack.inr, currency: 'INR', packId, label: pack.label });
+    res.json({ orderId: order.id, keyId, amount: pack.lar, currency: 'INR', packId, label: pack.label });
   } catch (err) {
     if (Number(err?.statusCode) === 401) {
       console.error('Coin order create error: Razorpay rejected the configured credentials (HTTP 401).');

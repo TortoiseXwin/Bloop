@@ -2113,15 +2113,15 @@ router.patch('/availability', authenticate, async (req, res) => {
                 `SELECT onboarding_complete, gender_verified, gender_suspended FROM users WHERE uuid = $1`,
                 [req.user.id]
             );
-            const g = gate[0];
-            if (g && !g.onboarding_complete) {
+            if (!gate) return res.status(404).json({ error: 'User not found' });
+            if (!gate.onboarding_complete) {
                 return res.status(403).json({ code: 'ONBOARDING_INCOMPLETE', error: 'Finish setting up your profile before going online.' });
             }
-            if (g.gender_suspended) {
+            if (gate.gender_suspended) {
                 return res.status(403).json({ code: 'VERIFICATION_REVIEW', error: 'Your account verification is under review.' });
             }
             // Policy switch: earners must be gender-verified before taking calls (off until the verification flow is final).
-            if (g && process.env.REQUIRE_GENDER_VERIFIED_TO_GO_ONLINE === 'true' && !g.gender_verified) {
+            if (process.env.REQUIRE_GENDER_VERIFIED_TO_GO_ONLINE === 'true' && !gate.gender_verified) {
                 return res.status(403).json({ code: 'GENDER_VERIFICATION_REQUIRED', error: 'Verify your profile before going online.' });
             }
         }
