@@ -28,25 +28,25 @@ import styles from './CallOverlay.module.css';
 const CAN_SET_SINK = typeof HTMLMediaElement !== 'undefined' && 'setSinkId' in HTMLMediaElement.prototype;
 
 const ICON_MIC = <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
-  <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>;
+  <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /><line x1="12" y1="19" x2="12" y2="23" /><line x1="8" y1="23" x2="16" y2="23" /></svg>;
 
 const ICON_MIC_OFF = <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
-  <line x1="1" y1="1" x2="23" y2="23"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"/><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"/>
-  <line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>;
+  <line x1="1" y1="1" x2="23" y2="23" /><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6" /><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23" />
+  <line x1="12" y1="19" x2="12" y2="23" /><line x1="8" y1="23" x2="16" y2="23" /></svg>;
 
 const ICON_SPEAKER = <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>;
+  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" /><path d="M15.54 8.46a5 5 0 0 1 0 7.07" /><path d="M19.07 4.93a10 10 0 0 1 0 14.14" /></svg>;
 
 const ICON_SPEAKER_MUTE = <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>;
+  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" /><line x1="23" y1="9" x2="17" y2="15" /><line x1="17" y1="9" x2="23" y2="15" /></svg>;
 
 const ICON_EARPIECE = <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-  <path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>;
+  <path d="M3 18v-6a9 9 0 0 1 18 0v6" /><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" /></svg>;
 
-const iconCamera = off => <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"><path d="M23 7l-7 5 7 5V7z"/>
-  <rect x="1" y="5" width="15" height="14" rx="2"/>{off && <line x1="1" y1="1" x2="23" y2="23"/>}</svg>;
+const iconCamera = off => <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"><path d="M23 7l-7 5 7 5V7z" />
+  <rect x="1" y="5" width="15" height="14" rx="2" />{off && <line x1="1" y1="1" x2="23" y2="23" />}</svg>;
 
-const ICON_HANGUP = <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18" aria-hidden><path d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08a.996.996 0 0 1 0-1.41C2.8 8.11 7.12 6 12 6s9.2 2.11 11.71 4.67c.18.18.29.43.29.71 0 .28-.11.53-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28a11.27 11.27 0 0 0-2.66-1.85.998.998 0 0 1-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z"/></svg>;
+const ICON_HANGUP = <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18" aria-hidden><path d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08a.996.996 0 0 1 0-1.41C2.8 8.11 7.12 6 12 6s9.2 2.11 11.71 4.67c.18.18.29.43.29.71 0 .28-.11.53-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28a11.27 11.27 0 0 0-2.66-1.85.998.998 0 0 1-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z" /></svg>;
 
 export function RingingOutScreen({ activeCall, endCall, localStream, isVideo, isMuted, speakerMode, onToggleMute, onCycleSpeaker, onToggleCamera, showSpeaker = true, darkMode, me }) {
   const RING_TIMEOUT = (activeCall.ringTimeoutMs || RING_TIMEOUT_MS) / 1000;
@@ -109,13 +109,19 @@ export function RingingOutScreen({ activeCall, endCall, localStream, isVideo, is
     : ringing ? `Ringing ${secsLeft}s` : 'Setting up a secure connection...';
 
   const controls = [
-    { key: 'mute', label: isMuted ? 'Unmute' : 'Mute', icon: isMuted ? ICON_MIC_OFF : ICON_MIC, on: isMuted, onClick: onToggleMute,
-      ariaLabel: isMuted ? 'Unmute microphone' : 'Mute microphone' },
-    showSpeaker && { key: 'speaker', label: speakerMode === 'earpiece' ? 'Earpiece' : speakerMode === 'mute' ? 'Muted' : 'Speaker',
+    {
+      key: 'mute', label: isMuted ? 'Unmute' : 'Mute', icon: isMuted ? ICON_MIC_OFF : ICON_MIC, on: isMuted, onClick: onToggleMute,
+      ariaLabel: isMuted ? 'Unmute microphone' : 'Mute microphone'
+    },
+    showSpeaker && {
+      key: 'speaker', label: speakerMode === 'earpiece' ? 'Earpiece' : speakerMode === 'mute' ? 'Muted' : 'Speaker',
       icon: speakerMode === 'earpiece' ? ICON_EARPIECE : speakerMode === 'mute' ? ICON_SPEAKER_MUTE : ICON_SPEAKER, on: speakerMode !== 'speaker',
-      onClick: onCycleSpeaker, ariaLabel: speakerMode === 'speaker' ? 'Switch to mute' : speakerMode === 'mute' ? 'Switch to earpiece' : 'Switch to speaker' },
-    isVideo && { key: 'cam', label: 'Camera', icon: iconCamera(activeCall.isCameraOff), on: activeCall.isCameraOff, onClick: onToggleCamera,
-      ariaLabel: activeCall.isCameraOff ? 'Turn camera on' : 'Turn camera off' },
+      onClick: onCycleSpeaker, ariaLabel: speakerMode === 'speaker' ? 'Switch to mute' : speakerMode === 'mute' ? 'Switch to earpiece' : 'Switch to speaker'
+    },
+    isVideo && {
+      key: 'cam', label: 'Camera', icon: iconCamera(activeCall.isCameraOff), on: activeCall.isCameraOff, onClick: onToggleCamera,
+      ariaLabel: activeCall.isCameraOff ? 'Turn camera on' : 'Turn camera off'
+    },
   ].filter(Boolean);
 
   return (
@@ -129,8 +135,10 @@ export function RingingOutScreen({ activeCall, endCall, localStream, isVideo, is
       peerLabel={ringing ? 'Ringing...' : 'Connecting...'}
       title={ringing ? `Calling ${name}` : `Connecting you with ${name}`}
       stage={stage}
-      progress={ringing ? { value: ringProgress, label: ringStatus?.phase === 'busy' ? 'Finding you a new companion...' : 'Your companion is on the way...',
-        onCancel: () => endCall(true), cancelLabel: 'Cancel call' } : undefined}
+      progress={ringing ? {
+        value: ringProgress, label: ringStatus?.phase === 'busy' ? 'Finding you a new companion...' : 'Your companion is on the way...',
+        onCancel: () => endCall(true), cancelLabel: 'Cancel call'
+      } : undefined}
       meMuted={isMuted}
       localPreviewRef={isVideo && !activeCall.isCameraOff ? ringingVideoRef : undefined}
       controls={controls}
@@ -141,7 +149,7 @@ export function RingingOutScreen({ activeCall, endCall, localStream, isVideo, is
           darkMode={darkMode}
           tone="warn"
           icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"
-            aria-hidden><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>}
+            aria-hidden><circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" /></svg>}
           title={`${ringStatus.name} is busy right now`}
           text="Looking for someone else for you..."
         />
@@ -239,8 +247,10 @@ export function CallSafetyModal({ peerName, onBlock, onReport, onBlockAndReport,
               {t('common.back', 'Back')}
             </button>
             <div className={styles.safetyHeader}>
-              <span className={styles.safetyHeaderIcon} style={{ color: '#f87171',
-                background: 'rgba(248,113,113,.12)', border: '1px solid rgba(248,113,113,.25)', boxShadow: '0 0 0 6px rgba(248,113,113,.07)' }}>
+              <span className={styles.safetyHeaderIcon} style={{
+                color: '#f87171',
+                background: 'rgba(248,113,113,.12)', border: '1px solid rgba(248,113,113,.25)', boxShadow: '0 0 0 6px rgba(248,113,113,.07)'
+              }}>
                 <Ban size={22} aria-hidden="true" />
               </span>
               <div>
@@ -343,7 +353,7 @@ function FieldPopup({ fieldKey, draft, darkMode, onPick, onToggleLocality, onClo
   const locs = Array.isArray(draft.localities) ? draft.localities : [];
 
   const checkIco = <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-    strokeWidth="3" strokeLinecap="round" aria-hidden><polyline points="20 6 9 17 4 12"/></svg>;
+    strokeWidth="3" strokeLinecap="round" aria-hidden><polyline points="20 6 9 17 4 12" /></svg>;
 
   React.useEffect(() => {
     const fn = e => { if (e.key === 'Escape') onClose(); };
@@ -363,17 +373,21 @@ function FieldPopup({ fieldKey, draft, darkMode, onPick, onToggleLocality, onClo
     return createPortal(
       <>
         <div onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 4200, background: 'rgba(0,0,0,0.3)' }} />
-        <div role="dialog" aria-label={title} style={{ position: 'fixed', left: 24, right: 24, top: '50%', transform: 'translateY(-50%)',
+        <div role="dialog" aria-label={title} style={{
+          position: 'fixed', left: 24, right: 24, top: '50%', transform: 'translateY(-50%)',
           zIndex: 4201, borderRadius: 18, background: bg, boxShadow: dm ? '0 20px 56px rgba(0,0,0,0.65)' : '0 20px 56px rgba(0,0,0,0.22)',
-          padding: '16px 16px 18px', animation: 'csMsgIn .18s ease-out both' }}>
+          padding: '16px 16px 18px', animation: 'csMsgIn .18s ease-out both'
+        }}>
           <div style={{ fontSize: 11, fontWeight: 800, color: acc, letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 12 }}>{title}</div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             {opts.map(o => {
               const sel = cur === o;
               return (
                 <button key={o} onClick={() => onPick(fieldKey === 'purpose' ? 'purpose' : 'mood', o)}
-                  style={{ flex: '1 1 calc(50% - 4px)', padding: '9px 8px', borderRadius: 12, border: `1.5px solid ${sel ? acc : line}`,
-                    background: sel ? acc : fill, color: sel ? '#fff' : sub, fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', transition: 'all .15s' }}>
+                  style={{
+                    flex: '1 1 calc(50% - 4px)', padding: '9px 8px', borderRadius: 12, border: `1.5px solid ${sel ? acc : line}`,
+                    background: sel ? acc : fill, color: sel ? '#fff' : sub, fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', transition: 'all .15s'
+                  }}>
                   {labels[o] || o}
                 </button>
               );
@@ -402,27 +416,31 @@ function FieldPopup({ fieldKey, draft, darkMode, onPick, onToggleLocality, onClo
   return createPortal(
     <>
       <div onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 4200, background: 'rgba(0,0,0,0.3)' }} />
-      <div role="dialog" aria-label={title} style={{ position: 'fixed', left: 24, right: 24, top: '50%', transform: 'translateY(-50%)',
+      <div role="dialog" aria-label={title} style={{
+        position: 'fixed', left: 24, right: 24, top: '50%', transform: 'translateY(-50%)',
         zIndex: 4201, borderRadius: 18, background: bg, boxShadow: dm ? '0 20px 56px rgba(0,0,0,0.65)' : '0 20px 56px rgba(0,0,0,0.22)',
-        overflow: 'hidden', animation: 'csMsgIn .18s ease-out both', display: 'flex', flexDirection: 'column', maxHeight: '60vh' }}>
+        overflow: 'hidden', animation: 'csMsgIn .18s ease-out both', display: 'flex', flexDirection: 'column', maxHeight: '60vh'
+      }}>
         {/* Header */}
         <div style={{ display: 'flex', alignItems: 'center', padding: '12px 14px 8px', flexShrink: 0 }}>
           <span style={{ flex: 1, fontSize: 11, fontWeight: 800, color: acc, letterSpacing: '0.08em', textTransform: 'uppercase' }}>{title}</span>
-          <button onClick={onClose} aria-label="Close" style={{ width: 26, height: 26, borderRadius: '50%', border: 'none', background: fill,
-            color: sub, cursor: 'pointer', display: 'grid', placeItems: 'center' }}>
+          <button onClick={onClose} aria-label="Close" style={{
+            width: 26, height: 26, borderRadius: '50%', border: 'none', background: fill,
+            color: sub, cursor: 'pointer', display: 'grid', placeItems: 'center'
+          }}>
             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden>
-              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
           </button>
         </div>
         {/* Search */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '5px 14px', borderBottom: `1px solid ${line}`, flexShrink: 0 }}>
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={muted} strokeWidth="2" strokeLinecap="round" aria-hidden>
-            <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
           <input autoFocus value={search} onChange={e => setSearch(e.target.value)} placeholder={`Search ${title.toLowerCase()}`}
             style={{ flex: 1, border: 'none', background: 'transparent', outline: 'none', fontSize: 13, color: ink, fontFamily: 'inherit' }} />
           {search && <button onClick={() => setSearch('')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: muted, padding: 0, display: 'grid', placeItems: 'center' }}>
-            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden><line x1="18" y1="6" x2="6" y2="18"/>
-              <line x1="6" y1="6" x2="18" y2="18"/></svg>
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden><line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" /></svg>
           </button>}
         </div>
         {/* List */}
@@ -508,13 +526,13 @@ function MatchingOnSheet({ prefs, darkMode, onClose, onEdit }) {
         {/* Header */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 12 }}>
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={acc} strokeWidth="2.4" strokeLinecap="round" aria-hidden>
-            <line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="17" x2="20" y2="17"/>
-            <circle cx="9" cy="7" r="2.2" fill={acc}/><circle cx="15" cy="17" r="2.2" fill={acc}/>
+            <line x1="4" y1="7" x2="20" y2="7" /><line x1="4" y1="17" x2="20" y2="17" />
+            <circle cx="9" cy="7" r="2.2" fill={acc} /><circle cx="15" cy="17" r="2.2" fill={acc} />
           </svg>
           <span style={{ fontSize: 10.5, fontWeight: 800, color: acc, letterSpacing: '0.08em', textTransform: 'uppercase', flex: 1 }}>Matching on</span>
           <button onClick={onClose} aria-label="Close" style={{ width: 26, height: 26, borderRadius: '50%', border: 'none', background: fill, color: sub, cursor: 'pointer', display: 'grid', placeItems: 'center' }}>
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden><line x1="18" y1="6" x2="6" y2="18"/>
-              <line x1="6" y1="6" x2="18" y2="18"/></svg>
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden><line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" /></svg>
           </button>
         </div>
 
@@ -522,14 +540,16 @@ function MatchingOnSheet({ prefs, darkMode, onClose, onEdit }) {
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px 14px', marginBottom: 10 }}>
           {chips.map(c => (
             <button key={c.key} onClick={() => setOpenField(c.key)}
-              style={{ minWidth: 0, paddingLeft: 10, paddingRight: 6, paddingTop: 6, paddingBottom: 6, borderLeft: `2px solid ${c.any ? line : `${acc}66`}`, border: `1px solid ${line}`,
+              style={{
+                minWidth: 0, paddingLeft: 10, paddingRight: 6, paddingTop: 6, paddingBottom: 6, borderLeft: `2px solid ${c.any ? line : `${acc}66`}`, border: `1px solid ${line}`,
                 borderLeftWidth: 2, borderLeftColor: c.any ? line : `${acc}66`, borderRadius: 10, background: fill, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left',
-                display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                display: 'flex', alignItems: 'center', justifyContent: 'space-between'
+              }}>
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: 10, fontWeight: 600, color: muted }}>{c.k}</div>
                 <div style={{ fontSize: 12.5, fontWeight: c.any ? 500 : 700, color: c.any ? sub : ink, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.v}</div>
               </div>
-              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke={muted} strokeWidth="2.6" strokeLinecap="round" style={{ flexShrink: 0, marginLeft: 4 }} aria-hidden><polyline points="6 9 12 15 18 9"/></svg>
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke={muted} strokeWidth="2.6" strokeLinecap="round" style={{ flexShrink: 0, marginLeft: 4 }} aria-hidden><polyline points="6 9 12 15 18 9" /></svg>
             </button>
           ))}
         </div>
@@ -552,7 +572,7 @@ function MatchingOnSheet({ prefs, darkMode, onClose, onEdit }) {
 export default function CallOverlay() {
   const navigate = useNavigate();
   const { activeCall, incomingCall, remoteStream, localStream, callPhase, acceptCall, declineCall, endCall, blockAndEndCall,
-    toggleMute, toggleCamera, peerFaceVisible, reportFaceVisible, connectionQuality, incomingFriendRequests, dismissFriendRequest } = useCall();
+    toggleMute, toggleCamera, peerFaceVisible, reportFaceVisible, connectionQuality, incomingFriendRequests, dismissFriendRequest, rejoinPrompt, acceptRejoin, declineRejoin, videoUpgrade, requestVideo, respondVideo } = useCall();
   const { balance } = useCoins();
   const { earnerTier } = useWallet();
   const { t } = useTranslation();
@@ -682,8 +702,8 @@ export default function CallOverlay() {
         if (el.muted) el.muted = false;
         pick = outs.find(d => /speaker/i.test(d.label)) || outs.find(d => d.deviceId === 'default');
       }
-      if (pick) el.setSinkId(pick.deviceId).catch(() => {});
-    }).catch(() => {});
+      if (pick) el.setSinkId(pick.deviceId).catch(() => { });
+    }).catch(() => { });
     return () => { cancelled = true; };
   }, [speakerMode, isVideoCall, remoteStream, activeCall?.callId, callIsActive]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -748,7 +768,7 @@ export default function CallOverlay() {
     setWarnDismissed({ safeMode: false, blockHist: false, funMode: false });
     profileAPI.getUser(activeCall.peerId)
       .then(r => setPeerProfile(r.data.profile))
-      .catch(() => {});
+      .catch(() => { });
   }, [activeCall?.peerId]);
 
   useEffect(() => {
@@ -817,7 +837,7 @@ export default function CallOverlay() {
     const peerName = activeCall.peerName;
     const [blockOk] = await Promise.allSettled([
       blockAndEndCall(activeCall.peerId),
-      safetyAPI.report({ reportedUserId: activeCall.peerId, reason, category: 'in_call', description: details || undefined }).catch(() => {}),
+      safetyAPI.report({ reportedUserId: activeCall.peerId, reason, category: 'in_call', description: details || undefined }).catch(() => { }),
     ]);
     setSafetyBusy(false);
     setShowBlockModal(false);
@@ -1059,7 +1079,7 @@ export default function CallOverlay() {
         darkMode={darkMode}
         me={currentUser}
         onReport={(userId) => {
-          safetyAPI.report({ reportedUserId: userId, reason: 'Reported from incoming call', category: 'harassment' }).catch(() => {});
+          safetyAPI.report({ reportedUserId: userId, reason: 'Reported from incoming call', category: 'harassment' }).catch(() => { });
           declineCall();
         }}
         onBlock={async (userId) => {
@@ -1074,6 +1094,8 @@ export default function CallOverlay() {
       />
     );
   }
+
+
 
   if (!activeCall) return endSummaryToast || null;
 
@@ -1110,24 +1132,33 @@ export default function CallOverlay() {
   }
 
   const activeControls = [
-    { key: 'mute', label: activeCall.isMuted ? 'Unmute' : 'Mute', icon: activeCall.isMuted ? ICON_MIC_OFF : ICON_MIC, on: activeCall.isMuted,
-      onClick: toggleMute, ariaLabel: activeCall.isMuted ? 'Unmute microphone' : 'Mute microphone' },
-    { key: 'speaker', label: speakerMode === 'earpiece' ? 'Earpiece' : speakerMode === 'mute' ? 'Muted' : 'Speaker',
+    {
+      key: 'mute', label: activeCall.isMuted ? 'Unmute' : 'Mute', icon: activeCall.isMuted ? ICON_MIC_OFF : ICON_MIC, on: activeCall.isMuted,
+      onClick: toggleMute, ariaLabel: activeCall.isMuted ? 'Unmute microphone' : 'Mute microphone'
+    },
+    {
+      key: 'speaker', label: speakerMode === 'earpiece' ? 'Earpiece' : speakerMode === 'mute' ? 'Muted' : 'Speaker',
       icon: speakerMode === 'earpiece' ? ICON_EARPIECE : speakerMode === 'mute' ? ICON_SPEAKER_MUTE : ICON_SPEAKER, on: speakerMode !== 'speaker',
       onClick: () => setSpeakerMode(m => m === 'speaker' ? 'mute' : m === 'mute' ? 'earpiece' : 'speaker'),
-      ariaLabel: speakerMode === 'speaker' ? 'Switch to mute' : speakerMode === 'mute' ? 'Switch to earpiece' : 'Switch to speaker' },
-    isVideo && { key: 'cam', label: 'Camera', icon: iconCamera(activeCall.isCameraOff), on: activeCall.isCameraOff,
-      onClick: toggleCamera, ariaLabel: activeCall.isCameraOff ? 'Turn camera on' : 'Turn camera off' },
-    !isVideo && { key: 'video', label: 'Video', ariaLabel: 'Switch to video call',
-      icon: <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"
-        strokeLinejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>,
-      onClick: () => { setVideoUpgradeNudge(true); clearTimeout(videoNudgeTimerRef.current); videoNudgeTimerRef.current = setTimeout(() => setVideoUpgradeNudge(false), 3000); } },
-    { key: 'prefs', label: 'Preferences', ariaLabel: 'Edit preferences',
+      ariaLabel: speakerMode === 'speaker' ? 'Switch to mute' : speakerMode === 'mute' ? 'Switch to earpiece' : 'Switch to speaker'
+    },
+    isVideo && {
+      key: 'cam', label: 'Camera', icon: iconCamera(activeCall.isCameraOff), on: activeCall.isCameraOff,
+      onClick: toggleCamera, ariaLabel: activeCall.isCameraOff ? 'Turn camera on' : 'Turn camera off'
+    },
+    isVideo && !isEarner && isActive && {
+      key: 'video', label: videoUpgrade?.phase === 'pending' ? 'Asking…' : 'Video',
+      icon: <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><polygon points="23 7 16 12 23 17 23 7" /><rect x="1" y="5" width="15" height="14" rx="2" /></svg>,
+      onClic: () => { if (!videoUpgrade) requestVideo(); }
+    },
+    {
+      key: 'prefs', label: 'Preferences', ariaLabel: 'Edit preferences',
       icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"
-        strokeLinejoin="round" aria-hidden><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/>
-        <line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/>
-        <line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>,
-      onClick: () => setShowPrefsSheet(true) },
+        strokeLinejoin="round" aria-hidden><line x1="4" y1="21" x2="4" y2="14" /><line x1="4" y1="10" x2="4" y2="3" /><line x1="12" y1="21" x2="12" y2="12" />
+        <line x1="12" y1="8" x2="12" y2="3" /><line x1="20" y1="21" x2="20" y2="16" /><line x1="20" y1="12" x2="20" y2="3" /><line x1="1" y1="14" x2="7" y2="14" />
+        <line x1="9" y1="8" x2="15" y2="8" /><line x1="17" y1="16" x2="23" y2="16" /></svg>,
+      onClick: () => setShowPrefsSheet(true)
+    },
   ].filter(Boolean);
 
   // Follow sits under the peer's name on the stage instead of in the control row.
@@ -1142,7 +1173,7 @@ export default function CallOverlay() {
         color: isFavored ? '#ef4444' : shell.ink,
       }}>
       <svg width="11" height="11" viewBox="0 0 24 24" fill={isFavored ? '#ef4444' : 'none'} stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"
-        strokeLinejoin="round" aria-hidden><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+        strokeLinejoin="round" aria-hidden><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" /></svg>
       {isFavored ? 'Following' : 'Follow'}
     </button>
   ) : null;
@@ -1160,15 +1191,15 @@ export default function CallOverlay() {
         ...(isReconnecting
           ? { background: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.38)', color: darkMode ? '#fbbf24' : '#b45309', animation: 'csUrgent 1.8s ease-in-out infinite' }
           : timerLow
-          ? { background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.38)', color: darkMode ? '#f87171' : '#dc2626', animation: 'csUrgent 1.8s ease-in-out infinite' }
-          : { background: 'rgba(16,185,129,0.12)', border: '1px solid rgba(16,185,129,0.32)', color: darkMode ? '#34d399' : '#047857' }),
+            ? { background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.38)', color: darkMode ? '#f87171' : '#dc2626', animation: 'csUrgent 1.8s ease-in-out infinite' }
+            : { background: 'rgba(16,185,129,0.12)', border: '1px solid rgba(16,185,129,0.32)', color: darkMode ? '#34d399' : '#047857' }),
       }}>
         <span style={{ width: 6, height: 6, borderRadius: '50%', background: isReconnecting ? '#f59e0b' : (timerLow ? '#ef4444' : '#10b981'), animation: 'csPulse 1.4s ease-in-out infinite' }} />
         {isReconnecting ? 'Reconnecting...' : timerText}
       </span>
       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 10.5, fontWeight: 600, color: shell.sub, whiteSpace: 'nowrap' }}>
         <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
-          <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
         End-to-end encrypted
       </span>
     </div>
@@ -1182,8 +1213,8 @@ export default function CallOverlay() {
       disabled={friendReqState === 'sending' || friendDone}
       ariaLabel={friendReqState === 'sent' ? 'Request sent' : friendReqState === 'already' ? 'Already friends' : friendReqState === 'error' ? 'Failed - tap to retry' : 'Add friend'}
       icon={<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 14, height: 14 }}>
-        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>{friendDone ? <polyline points="16 11 18 13 22 9"/> : <><line x1="19" y1="8" x2="19" y2="14"/>
-          <line x1="22" y1="11" x2="16" y2="11"/></>}</svg>} />
+        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" />{friendDone ? <polyline points="16 11 18 13 22 9" /> : <><line x1="19" y1="8" x2="19" y2="14" />
+          <line x1="22" y1="11" x2="16" y2="11" /></>}</svg>} />
   );
 
   return (
@@ -1206,8 +1237,8 @@ export default function CallOverlay() {
           borderLeft: '2px solid #fbbf24',
         }}>
           <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }} aria-hidden>
-            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
-            <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+            <line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" />
           </svg>
           <span style={{ fontSize: 9.5, color: darkMode ? 'rgba(251,191,36,0.9)' : '#92400e', lineHeight: 1.3, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             <strong style={{ color: darkMode ? '#fbbf24' : '#78350f' }}>Keep personal info private</strong>
@@ -1253,17 +1284,19 @@ export default function CallOverlay() {
               controls={isVideo && !controlsVisible ? [] : activeControls}
               onEnd={isVideo && !controlsVisible ? undefined : handleEndCall}
               peerAction={followButton}
-              primary={isVideo && !controlsVisible ? undefined : (!isEarner ? { label: isLowBalance && payerRemainSecs !== null ? `Add time · ${formatTime(payerRemainSecs)} left` : 'Add time',
+              primary={isVideo && !controlsVisible ? undefined : (!isEarner ? {
+                label: isLowBalance && payerRemainSecs !== null ? `Add time · ${formatTime(payerRemainSecs)} left` : 'Add time',
                 tone: payerRemainSecs !== null && payerRemainSecs < 60 ? 'urgent' : isLowBalance ? 'warn' : undefined, icon: <svg width="15" height="15" viewBox="0 0 24 24" fill="none"
-                  stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="13" r="8"/><polyline points="12 9 12 13 14.5 14.5"/>
-                  <line x1="9" y1="2" x2="15" y2="2"/><line x1="19" y1="2" x2="19" y2="7"/><line x1="16.5" y1="4.5" x2="21.5" y2="4.5"
-                /></svg>, onClick: () => setTopUpOpen(true) } : undefined)}
+                  stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="13" r="8" /><polyline points="12 9 12 13 14.5 14.5" />
+                  <line x1="9" y1="2" x2="15" y2="2" /><line x1="19" y1="2" x2="19" y2="7" /><line x1="16.5" y1="4.5" x2="21.5" y2="4.5"
+                  /></svg>, onClick: () => setTopUpOpen(true)
+              } : undefined)}
             >
               {isReconnecting && (
                 <Notice darkMode={darkMode} tone="warn"
                   icon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                    <line x1="1" y1="1" x2="23" y2="23"/><path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"/><path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"/><path d="M10.71 5.05A16 16 0 0 1 22.56 9"/>
-                    <path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>}
+                    <line x1="1" y1="1" x2="23" y2="23" /><path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55" /><path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39" /><path d="M10.71 5.05A16 16 0 0 1 22.56 9" />
+                    <path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88" /><path d="M8.53 16.11a6 6 0 0 1 6.95 0" /><line x1="12" y1="20" x2="12.01" y2="20" /></svg>}
                   title="Network issue · call will end in 30 s if not recovered"
                   text="The connection dropped. Trying to reconnect automatically."
                   actions={[{ label: 'End call', onClick: handleEndCall, primary: true }]} />
@@ -1272,20 +1305,29 @@ export default function CallOverlay() {
                 <PeerIntro darkMode={darkMode} name={activeCall.peerName}
                   purpose={peerProfile.match_purpose} vibe={peerProfile.match_mood}
                   safeMode={!!peerProfile.safe_mode} funMode={!!peerProfile.naughty_mode} />
-              )}
-              {videoUpgradeNudge && !isVideo && (
-                <Notice darkMode={darkMode} tone="warn"
+              {isActive && !isVideo && videoUpgrade?.phase === 'pending' && (
+                <Notice darkMode={darkMode} tone="brand"
                   icon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                    <polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>}
-                  title="Video calls coming soon"
-                  text="You'll be able to switch to video mid-call in a future update."
-                  onClose={() => setVideoUpgradeNudge(false)} />
+                    <polygon points="23 7 16 12 23 17 23 7" /><rect x="1" y="5" width="15" height="14" rx="2" /></svg>}
+                  title="Asking to switch to video…"
+                  text={`If ${activeCall.peerName || 'they'} accept${activeCall.peerName ? 's' : ''}, the rest of the call is billed at the video rate.`} />
+              )}
+              {isActive && !isVideo && videoUpgrade?.phase === 'incoming' && (
+                <Notice darkMode={darkMode} tone="brand"
+                  icon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <polygon points="23 7 16 12 23 17 23 7" /><rect x="1" y="5" width="15" height="14" rx="2" /></svg>}
+                  title={`${activeCall.peerName || 'Your caller'} wants to switch to video`}
+                  text="You'll earn the video rate from when you accept. Your camera turns on."
+                  actions={[
+                    { label: 'Stay on audio', onClick: () => respondVideo(false) },
+                    { label: 'Switch to video', onClick: () => respondVideo(true), primary: true },
+                  ]} />
               )}
               {showBlockHistWarn && (
                 <Notice darkMode={darkMode} tone="danger"
                   icon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"
-                    strokeLinejoin="round" aria-hidden><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/>
-                    <line x1="12" y1="16" x2="12.01" y2="16"/></svg>}
+                    strokeLinejoin="round" aria-hidden><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><line x1="12" y1="8" x2="12" y2="12" />
+                    <line x1="12" y1="16" x2="12.01" y2="16" /></svg>}
                   title="Stay safe on this call"
                   text={`${activeCall.peerName || 'This caller'} has been blocked ${peerProfile?.times_blocked} ${Number(peerProfile?.times_blocked) === 1 ? 'time' : 'times'} by others. You can end or block anytime.`}
                   onClose={() => setWarnDismissed(p => ({ ...p, blockHist: true }))} />
@@ -1314,8 +1356,8 @@ export default function CallOverlay() {
               )}
               {isActive && !isEarner && isLowBalance && (
                 <Notice darkMode={darkMode} tone="warn" icon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-                  strokeLinecap="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
-                  <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>}
+                  strokeLinecap="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                  <line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" /></svg>}
                   title="Low balance" text={payerRemainSecs !== null ? `About ${formatTime(payerRemainSecs)} left on this call` : 'Top up to keep talking'}
                   actions={[{ label: 'Top up', onClick: e => { e.stopPropagation(); setTopUpOpen(true); }, primary: true }]} />
               )}
@@ -1352,29 +1394,37 @@ export default function CallOverlay() {
       {/* Leave call confirmation banner */}
       {blocker.state === 'blocked' && (
         <div role="dialog" aria-modal="true" aria-labelledby="leave-call-title" onClick={() => blocker.reset()}
-          style={{ position: 'absolute', inset: 0, zIndex: 100, display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
+          style={{
+            position: 'absolute', inset: 0, zIndex: 100, display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
             background: shell.scrim, backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)', padding: '14px 14px calc(env(safe-area-inset-bottom, 0px) + 14px)',
-            animation: 'csFade .2s ease-out both' }}>
+            animation: 'csFade .2s ease-out both'
+          }}>
           <div onClick={e => e.stopPropagation()}
-            style={{ width: '100%', maxWidth: 340, borderRadius: 24, background: shell.base, border: `1px solid ${shell.line}`,
+            style={{
+              width: '100%', maxWidth: 340, borderRadius: 24, background: shell.base, border: `1px solid ${shell.line}`,
               boxShadow: `0 24px 60px -12px rgba(244,63,94,0.25), ${shell.shadow}`, color: shell.ink, animation: 'csMsgIn .28s cubic-bezier(.25,.8,.3,1) both',
-              textAlign: 'center', overflow: 'hidden' }}>
+              textAlign: 'center', overflow: 'hidden'
+            }}>
             {/* Glow header band */}
-            <div style={{ padding: '26px 18px 18px', background: darkMode ? 'linear-gradient(180deg, rgba(244,63,94,0.14), transparent)' :
-              'linear-gradient(180deg, rgba(244,63,94,0.08), transparent)' }}>
+            <div style={{
+              padding: '26px 18px 18px', background: darkMode ? 'linear-gradient(180deg, rgba(244,63,94,0.14), transparent)' :
+                'linear-gradient(180deg, rgba(244,63,94,0.08), transparent)'
+            }}>
               <div aria-hidden style={{ position: 'relative', width: 60, height: 60, margin: '0 auto 14px' }}>
                 <div style={{ position: 'absolute', inset: -6, borderRadius: '50%', background: 'radial-gradient(circle, rgba(244,63,94,0.35), transparent 70%)' }} />
                 {activeCall?.peerPicture && !activeCall?.isAnonymous ? (
                   <UserAvatar user={{ name: activeCall.peerName, profile_picture: activeCall.peerPicture }} size={60} />
                 ) : (
-                  <div style={{ width: 60, height: 60, borderRadius: '50%', background: 'rgba(244,63,94,0.12)', border: '1.5px solid rgba(244,63,94,0.3)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
+                  <div style={{
+                    width: 60, height: 60, borderRadius: '50%', background: 'rgba(244,63,94,0.12)', border: '1.5px solid rgba(244,63,94,0.3)',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative'
+                  }}>
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#f43f5e" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg>
                   </div>
                 )}
               </div>
-              <div id="leave-call-title" style={{ fontSize: 17, fontWeight: 800, letterSpacing: '-0.01em', marginBottom: 5 }}>Leave the call?</div>
+              <div id="leave-call-title" style={{ fontSize: 17, fontWeight: 800, letterSpacing: '-0.01em', marginBottom: 5 }}>End the call?</div>
               <div style={{ fontSize: 12.5, fontWeight: 500, color: shell.sub, lineHeight: 1.45, padding: '0 10px' }}>
                 {activeCall?.peerName ? `Your call with ${activeCall.peerName} will end.` : 'This call will end for both of you.'}
               </div>
@@ -1384,29 +1434,35 @@ export default function CallOverlay() {
 
             <div style={{ padding: '16px 18px 18px' }}>
               <button type="button" className="cs-act" autoFocus onClick={() => blocker.reset()}
-                style={{ display: 'block', width: '100%', height: 48, borderRadius: 15, border: 'none',
+                style={{
+                  display: 'block', width: '100%', height: 48, borderRadius: 15, border: 'none',
                   background: 'linear-gradient(135deg, #f43f5e 0%, #fb7185 50%, #fbbf24 100%)', color: '#fff', fontSize: 14.5, fontWeight: 800, cursor: 'pointer',
-                  fontFamily: 'inherit', boxShadow: '0 10px 24px -8px rgba(244,63,94,0.65)' }}>
+                  fontFamily: 'inherit', boxShadow: '0 10px 24px -8px rgba(244,63,94,0.65)'
+                }}>
                 Stay on the call
               </button>
               <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
                 {!isEarner && (activeCall?.callType === 'audio' || activeCall?.callType === 'video') && (
                   <button type="button" className="cs-act"
                     onClick={() => { const surface = activeCall.callType; endCall(true); navigate('/call-connect', { state: { autoConnect: surface } }); blocker.reset(); }}
-                    style={{ flex: 1, height: 42, borderRadius: 13, border: '1px solid rgba(139,92,246,0.35)',
+                    style={{
+                      flex: 1, height: 42, borderRadius: 13, border: '1px solid rgba(139,92,246,0.35)',
                       background: 'rgba(139,92,246,0.1)', color: '#8b5cf6', fontSize: 12.5, fontWeight: 700, cursor: 'pointer',
-                      fontFamily: 'inherit', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden><polygon points="5 4 15 12 5 20 5 4"/>
-                      <rect x="17" y="4" width="3" height="16" rx="1"/></svg>
+                      fontFamily: 'inherit', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6
+                    }}>
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden><polygon points="5 4 15 12 5 20 5 4" />
+                      <rect x="17" y="4" width="3" height="16" rx="1" /></svg>
                     Next call
                   </button>
                 )}
                 <button type="button" className="cs-act" onClick={() => { handleEndCall(); blocker.reset(); }}
-                  style={{ flex: 1, height: 42, borderRadius: 13, border: 'none', background: 'transparent', color: '#f43f5e', fontSize: 12.5,
-                    fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+                  style={{
+                    flex: 1, height: 42, borderRadius: 13, border: 'none', background: 'transparent', color: '#f43f5e', fontSize: 12.5,
+                    fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6
+                  }}>
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#f43f5e" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"
-                    aria-hidden><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-                  Leave anyway
+                    aria-hidden><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg>
+                  End call
                 </button>
               </div>
             </div>
@@ -1432,7 +1488,7 @@ export default function CallOverlay() {
           onClose={() => setShowPrefsSheet(false)}
           onEdit={next => {
             setLivePrefs(next);
-            try { localStorage.setItem('matchPrefs', JSON.stringify(next)); } catch {}
+            try { localStorage.setItem('matchPrefs', JSON.stringify(next)); } catch { }
             pushLivePrefs(activeCall?.surface || 'audio');
           }}
         />,

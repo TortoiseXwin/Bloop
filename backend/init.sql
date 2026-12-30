@@ -340,7 +340,9 @@ CREATE TABLE call_sessions (
   free_seconds_used INTEGER DEFAULT 0,
   chargeable_duration_seconds INTEGER DEFAULT 0,
   base_earning_paise BIGINT DEFAULT 0,
-  settled_at TIMESTAMPTZ
+  settled_at TIMESTAMPTZ,
+  video_switch_secs INTEGER,
+  switch_audio_rate_coins INTEGER
 );
 
 CREATE INDEX idx_call_sessions_active_sweeper ON call_sessions (started_at) WHERE status = 'active' AND call_type <> 'chat';

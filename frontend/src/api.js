@@ -310,7 +310,19 @@ export const announcementsAPI = {
 
 export const callsAPI = {
   create: (data) => api.post('/calls/create', data),
-  end: (data) => api.post('/calls/end', data),
+  // keepalive: the hang-up must reach the server even if the page reloads or closes right after.
+end: async (data) => {
+  const r = await fetch(`${API_BASE_URL}/calls/end`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    keepalive: true,
+    body: JSON.stringify(data),
+  });
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(body.error || `HTTP ${r.status}`), { response: { status: r.status, data: body } });
+  return { data: body };
+},
   getHistory: (limit = 50, offset = 0) => api.get(`/calls/history?limit=${limit}&offset=${offset}`),
   getMissedCount: (since = 0) => api.get(`/calls/missed-count?since=${since}`),
   invitePayer: (receiverId) => api.post('/calls/invite', { receiverId }),

@@ -5,13 +5,14 @@ const mm = require('./matchmakingService');
 const tierService = require('./tierService');
 const { recomputeVerificationAsync, EARNER_MIN_CALL_SECONDS } = require('./verificationService');
 const {
-    payerRate, lockPayerBalance, fundedSecondsFor,
+    payerRate, switchSplit, lockPayerBalance, fundedSecondsFor,
     settlePaidCall, settleFreeCall, afterPaidSettle, afterFreeSettle,
 } = require('./callBillingService');
 const coinHolds = require('./coinHoldService');
 const { findMinutesDebt } = require('./earnerMinutesService');
 const presence = require('./presence');
 const { runLocked } = require('./redisLock');
+const callPause = require('./callPause');
 const chatRules = require('./chatRules');
 
 const { CALL_BILLING, WALLET_POLICY } = require('./runtimeConfig');
@@ -731,7 +732,7 @@ function initCleanupService(pool, redisClient, io) {
                 // Guard: receiver_uuid IS NOT NULL - ring-group rows where no earner ever won
                 // must not be billed (the call never actually connected).
                 const lockResult = await txClient.query(
-                    `SELECT cs.id, cs.caller_uuid, cs.receiver_uuid, cs.call_type, cs.mode,
+                    `SELECT cs.id, cs.caller_uuid,cs.video_switch_secs,cs.switch_audio_rate_coins, cs.receiver_uuid, cs.call_type, cs.mode,
                         cs.locked_rate_coins, cs.started_at, cs.billing_endat,
                         cs.earner_tier_at_start,
                         cs.earner_audio_rate_paise_per_min,
@@ -957,7 +958,8 @@ return 1
 
             const lockResult = await txClient.query(
                 `SELECT cs.id, cs.caller_uuid, cs.receiver_uuid, cs.call_type, cs.mode,
-                    cs.locked_rate_coins, cs.started_at, cs.billing_endat,
+                    cs.locked_rate_coins,cs.video_switch_secs,
+                    cs.switch_audio_rate_coins, cs.started_at, cs.billing_endat,
                     cs.earner_audio_rate_paise_per_min,
                     cs.earner_video_rate_paise_per_min,
                     cs.earner_tier_at_start,
@@ -1003,14 +1005,18 @@ return 1
             });
 
             // force (peer gone) and the max-duration cap settle now instead of re-arming.
-            const atMaxDuration = duration >= CALL_BILLING.CALL_MAX_SECS;
+            const paused = await callPause.pausedSecs(callId);
+            const billable = Math.max(0, duration - paused);
+            const split = switchSplit(session, payerRateCoinsPerMin);
+            const used = split ? split.toEquiv(billable) : billable; // in seconds at the current rate
+            const atMaxDuration = billable >= CALL_BILLING.CALL_MAX_SECS;
             const endTag = force ? (reason || 'forced') : (atMaxDuration ? 'max_duration' : 'coins_exhausted');
-            if (!force && !atMaxDuration && duration < fundedSeconds) {
-                await txClient.query('ROLLBACK');
-                const remainingMins = Math.max(0, fundedSeconds - duration) / 60;
-                const newEndAt = new Date(session.started_at).getTime() + fundedSeconds * 1000;
-                await pgPool.query("UPDATE call_sessions SET billing_endat = $1 WHERE id = $2 AND status = 'active'", [new Date(newEndAt), callId]);
-                await redisDb.zAdd('call:billing_watchlist', { score: newEndAt, value: callId }).catch(() => { });
+            if (!force && !atMaxDuration && used < fundedSeconds) {
+            await txClient.query('ROLLBACK');
+            const remainingMins = Math.max(0, fundedSeconds - used) / 60;
+            const newEndAt = Date.now() + (fundedSeconds - used) * 1000;
+            await pgPool.query("UPDATE call_sessions SET billing_ended_at = $1 WHERE id = $2 AND status = 'active'", [new Date(newEndAt), callId]);
+            await redisDb.zAdd('call:billing_watchlist', { score: newEndAt, value: callId }).catch(() => {});
                 // Re-arm only if this worker's timer fired (isLocalTimer=true). For cross-worker
                 // // re-checks (sweeper path) the updated sorted-set score covers the next sweep.
                 if (isLocalTimer) {
@@ -1023,7 +1029,7 @@ return 1
             // -- End re-check ---------------------------------------------------------
 
             const settled = await settlePaidCall(txClient, session, {
-                duration, maxSeconds: fundedSeconds, reasonSuffix: `:${endTag}`,
+                duration, maxSeconds: split ? Infinity : fundedSeconds, reasonSuffix: `:${endTag}`,
             });
 
             await txClient.query('COMMIT');
@@ -1091,7 +1097,7 @@ return 1
         if (!pgPool || !redisDb) return;
         try {
             const { rows } = await pgPool.query(
-                `SELECT id, call_type, mode, receiver_uuid, started_at, locked_rate_coins,
+                `SELECT id, call_type, mode, receiver_uuid, started_at, locked_rate_coins,video_switch_secs, switch_audio_rate_coins,
                     COALESCE(EXTRACT(EPOCH FROM (NOW() - started_at))::int, 0) AS elapsed_secs
                FROM call_sessions
               WHERE caller_uuid = $1 AND status = 'active' LIMIT 1`,
@@ -1105,11 +1111,15 @@ return 1
             const promoRow = await pgPool.query('SELECT promotional_coin_balance FROM users WHERE uuid = $1', [userId]);
             const promoBalance = Number(promoRow.rows[0]?.promotional_coin_balance) || 0;
             // Coins are charged at call end, so the stored balance still includes what this call has used.
-            // Same per-second funding as settlement (promo uncapped).
+           // Same per-second funding as settlement (promo uncapped).
             const fundedSeconds = fundedSecondsFor({ rate: rateCoinsPerMin, regularBalance: newCoinBalance, promoBalance });
             const cappedSeconds = Math.min(fundedSeconds, CALL_BILLING.CALL_MAX_SECS + 30);
-            const maxMins = Math.max(0, cappedSeconds - elapsed_secs) / 60;
-            const newEndAt = new Date(started_at).getTime() + cappedSeconds * 1000;
+            const paused = await callPause.pausedSecs(callId);
+            const billable = Math.max(0, elapsed_secs - paused);
+            const split = switchSplit(rows[0], rateCoinsPerMin);
+            const used = split ? split.toEquiv(billable) : billable; // in seconds at the current rate
+            const maxMins = Math.max(0, cappedSeconds - used) / 60;
+            const newEndAt = Date.now() + Math.max(0, cappedSeconds - used) * 1000;
 
             // Serialize with forceEndCallWithBilling via the same call_sessions row lock.
             // The UPDATE acquires an exclusive lock on the row -- the same row force-end

@@ -11,12 +11,10 @@ const {
   minimumBalanceCheck,
   startFundingCheck,
   closeUnfundedCall,
-  EARNER_FREE_MAX_SECS,
-  clearBillingTimer,
-  registerBillingTimer,
-  clearActiveCallMarkers,
-  CALL_MAX_SECS,
+  switchSplit,
+  CALL_BILLING,
 } = require('../services/callBillingService');
+const { clearBillingTimer, registerBillingTimer, clearActivaeCallMarkers } = require('../services/cleanupService');
 const pushService = require('../services/pushService');
 const chatRules = require('../services/chatRules');
 const sessionStore = require('../services/sessionStore');
@@ -24,6 +22,7 @@ const blockService = require('../services/blockService');
 const featureSwitches = require('../services/featureSwitches');
 const photoStorage = require('../utils/photoStorage');
 const { runLocked } = require('../services/redisLock');
+const callPause = require('../services/callPause');
 
 const CLUSTER_CAP = 200; // people per Discover room
 const CLUSTER_ASSIGN_TTL_S = 1800; // refreshed on every presence ping
@@ -62,6 +61,7 @@ const offlineTimers = new Map();
 
 function setupSockets(io, { pgPool, redisClient, metrics, LEGACY_GUEST_NAME_RE, nanoid, MESSAGE_TRACE }) {
   pushService.setDependencies(pgPool);
+  callPause.setClient(redisClient);
   // Cumulative socket health counters, exposed on /api/admin/metrics.
   const sockMetrics = {
     connects: 0,
@@ -243,8 +243,8 @@ function setupSockets(io, { pgPool, redisClient, metrics, LEGACY_GUEST_NAME_RE, 
     let promoSecs = 0;
 
     if (mode === 'earner_free') {
-      endAt = Date.now() + EARNER_FREE_MAX_SECS * 1000;
-      affordableMinutes = EARNER_FREE_MAX_SECS / 60;
+      endAt = Date.now() + CALL_BILLING.EARNER_FREE_MAX_SECS * 1000;
+      affordableMinutes = CALL_BILLING.EARNER_FREE_MAX_SECS / 60;
     } else if (mode === 'timepass') {
       const { rows: tp } = await pgPool.query(
         `SELECT s.daily_limit_mins, COALESCE(u.minutes_used, 0) AS minutes_used
@@ -272,7 +272,7 @@ function setupSockets(io, { pgPool, redisClient, metrics, LEGACY_GUEST_NAME_RE, 
         regularBalance: 0,
         promoBalance,
       });
-      endAt = Math.min(endAt, Date.now() + CALL_MAX_SECS * 1000 + 30_000);
+      endAt = Math.min(endAt, Date.now() + CALL_BILLING.CALL_MAX_SECS * 1000 + 30_000);
     }
 
     await pgPool.query(
@@ -1031,7 +1031,7 @@ function setupSockets(io, { pgPool, redisClient, metrics, LEGACY_GUEST_NAME_RE, 
             if (!reconnectRaw) return;
             await redisClient.del(`call:reconnect:${authUserId}`);
             // Set a done-sentinel so the peer_gone timer knows this user reconnected.
-            redisClient.set(`call:reconnect:done:${authUserId}`, '1', { EX: 40 }).catch(() => {});
+           // redisClient.set(`call:reconnect:done:${authUserId}`, '1', { EX: 40 }).catch(() => {});
             try {
               const reconnectData = JSON.parse(reconnectRaw);
               socket.emit('call:reconnect', reconnectData);
@@ -2003,6 +2003,163 @@ function setupSockets(io, { pgPool, redisClient, metrics, LEGACY_GUEST_NAME_RE, 
       io.to(`user:${peer}`).emit('call:ice_restart_offer', { callId, sdp, from: socket.data.userId });
     });
 
+// The user chose to stay in the call after a drop (or the client resumed after a network blip):
+// suppress peer_gone, end the billing pause and push the paid end time back by the gap.
+socket.on('call:rejoin', async ({ callId } = {}) => {
+  const me = socket.data.userId;
+  if (!me || !isCallIdLike(callId)) return;
+  const peer = await getCallPeer(callId);
+  if (!peer) return;
+  const {
+    rows: [live] = [],
+  } = await pgPool
+    .query("SELECT 1 FROM call_sessions WHERE id = $1 AND status = 'active'", [callId])
+    .catch(() => ({ rows: [] }));
+  if (!live) {
+    socket.emit('call:end', { callId, reason: 'ended' });
+    return;
+  }
+  await redisClient.set(`call:reconnect:done:${me}`, '1', { EX: 40 }).catch(() => {});
+  const gap = await callPause.resume(callId).catch(() => 0);
+  if (!gap) return;
+  const {
+    rows: [b] = [],
+  } = await pgPool
+    .query(
+      `UPDATE call_sessions SET billing_ended_at = billing_ended_at + make_interval(secs => $2)
+       WHERE id = $1 AND status = 'active' AND billing_ended_at IS NOT NULL
+       RETURNING billing_ended_at, caller_uuid, receiver_uuid`,
+      [callId, gap]
+    )
+    .catch(() => ({ rows: [] }));
+  if (!b) return;
+  const endsAt = new Date(b.billing_ended_at).getTime();
+  await redisClient.zAdd('call:billing_watchlist', { score: endsAt, value: callId }).catch(() => {});
+  registerBillingTimer(callId, endsAt - Date.now());
+  const payload = { callId, endsAt, exhaustAt: endsAt - 30_000 };
+  io.to(`user:${b.caller_uuid}`).emit('call:billing_info', payload);
+  io.to(`user:${b.receiver_uuid}`).emit('call:billing_info', payload);
+});
+
+// Audio -> video upgrade. The payer asks, the earner accepts; from acceptance the call bills at the
+// video rate (seconds before the switch keep the audio rate, see switchSplit).
+async function loadUpgradeState(callId) {
+  const {
+    rows: [s] = [],
+  } = await pgPool.query(
+    `SELECT cs.id, cs.status, cs.call_type, cs.mode, cs.caller_uuid, cs.receiver_uuid, cs.started_at,
+            cs.locked_rate_coins, cs.video_switch_secs,
+            EXTRACT(EPOCH FROM (NOW() - cs.started_at))::int AS elapsed_secs,
+            e.video_available, e.safe_mode,
+            p.coin_balance, COALESCE(p.promotional_coin_balance, 0) AS promotional_coin_balance
+     FROM call_sessions cs
+     JOIN users e ON e.uuid = cs.receiver_uuid
+     JOIN users p ON p.uuid = cs.caller_uuid
+     WHERE cs.id = $1`,
+    [callId]
+  );
+  if (!s) return { error: 'not_found' };
+  if (s.status !== 'active' || !s.started_at) return { error: 'not_active' };
+  if (s.call_type !== 'audio' || s.video_switch_secs != null) return { error: 'not_audio' };
+  if (s.mode === 'earner_free' || s.mode === 'timepass') return { error: 'free_call' };
+  if (!s.video_available) return { error: 'earner_video_off' };
+  if (s.safe_mode) return { error: 'safe_mode' };
+  const audioRate = payerRate('audio', s.locked_rate_coins);
+  const videoRate = payerRate('video', null);
+  const billable = Math.max(0, Number(s.elapsed_secs) - (await callPause.pausedSecs(callId)));
+  const funded = fundedSecondsFor({
+    rate: videoRate,
+    regularBalance: Number(s.coin_balance),
+    promoBalance: Number(s.promotional_coin_balance),
+  });
+  const left = Math.min(
+    funded - Math.ceil((billable * audioRate) / videoRate),
+    CALL_BILLING.CALL_MAX_SECS - billable
+  );
+  if (left < 60) return { error: 'low_balance', videoRate };
+  return { s, audioRate, videoRate, billable, left };
+}
+
+const VIDEO_DENY_TEXT = {
+  not_audio: 'This call is already on video.',
+  free_call: 'Video isn\'t available on free calls.',
+  earner_video_off: 'They have video calls turned off.',
+  safe_mode: 'They aren\'t taking video calls right now.',
+  low_balance: 'You need at least 1 minute of video balance to switch.',
+};
+
+socket.on('call:video_request', async ({ callId } = {}) => {
+  const me = socket.data.userId;
+  if (!me || !isCallIdLike(callId)) return;
+  try {
+    const st = await loadUpgradeState(callId);
+    if (st.s && String(st.s.caller_uuid) !== String(me)) return;
+    if (st.error) {
+      if (st.error === 'not_found' || st.error === 'not_active') return;
+      socket.emit('call:video_denied', { callId, reason: st.error, message: VIDEO_DENY_TEXT[st.error] });
+      return;
+    }
+    if (await isBlockedWith(st.s.receiver_uuid)) return;
+    const fresh = await redisClient.set(`call:video_req:${callId}`, '1', { NX: true, EX: 30 });
+    if (!fresh) return;
+    io.to(`user:${st.s.receiver_uuid}`).emit('call:video_request', {
+      callId,
+      rateCoinsPerMin: st.videoRate,
+      expiresInMs: 30_000,
+    });
+    socket.emit('call:video_pending', { callId, expiresInMs: 30_000 });
+  } catch (err) {
+    console.error('[call:video_request]', err.message);
+  }
+});
+
+socket.on('call:video_respond', async ({ callId, accept } = {}) => {
+  const me = socket.data.userId;
+  if (!me || !isCallIdLike(callId)) return;
+  try {
+    const st = await loadUpgradeState(callId);
+    const s = st.s;
+    if (s && String(s.receiver_uuid) !== String(me)) return;
+    if ((await redisClient.del(`call:video_req:${callId}`)) !== 1) return; // expired or answered
+    const payer = s?.caller_uuid
+      || (await pgPool.query('SELECT caller_uuid FROM call_sessions WHERE id = $1', [callId])).rows[0]?.caller_uuid;
+    if (!accept) {
+      if (payer) io.to(`user:${payer}`).emit('call:video_declined', { callId });
+      return;
+    }
+    if (st.error) {
+      const msg = { callId, reason: st.error, message: VIDEO_DENY_TEXT[st.error] };
+      if (payer) io.to(`user:${payer}`).emit('call:video_denied', msg);
+      socket.emit('call:video_denied', msg);
+      return;
+    }
+    const { rowCount } = await pgPool.query(
+      `UPDATE call_sessions
+       SET call_type = 'video', video_switch_secs = $2, switch_audio_rate_coins = $3,
+           locked_rate_coins = $4, billing_ended_at = $5
+       WHERE id = $1 AND status = 'active' AND call_type = 'audio'`,
+      [callId, st.billable, st.audioRate, st.videoRate, new Date(Date.now() + st.left * 1000)]
+    );
+    if (!rowCount) return;
+    const endsAt = Date.now() + st.left * 1000;
+    await redisClient.zAdd('call:billing_watchlist', { score: endsAt, value: callId }).catch(() => {});
+    registerBillingTimer(callId, endsAt - Date.now());
+    const payload = {
+      callId,
+      rateCoinsPerMin: st.videoRate,
+      endsAt,
+      exhaustAt: endsAt - 30_000,
+      affordableMinutes: Math.floor(st.left / 60),
+    };
+    for (const uid of [s.caller_uuid, s.receiver_uuid]) {
+      io.to(`user:${uid}`).emit('call:video_upgraded', payload);
+      io.to(`user:${uid}`).emit('call:billing_info', payload);
+    }
+  } catch (err) {
+    console.error('[call:video_respond]', err.message);
+  }
+});
+
     socket.on('call:reconnect_ready', async ({ callId, rebuilt } = {}) => {
       const peer = await getCallPeer(callId);
       if (!peer || (await isBlockedWith(peer))) return;
@@ -2728,6 +2885,7 @@ function setupSockets(io, { pgPool, redisClient, metrics, LEGACY_GUEST_NAME_RE, 
               }),
               { EX: 30 }
             );
+            await callPause.markPaused(callId).catch(() => {});
 
             // Notify peer their partner dropped — they show "Reconnecting..." for 30s.
             io.to(`user:${sess.peer_id}`).emit('call:peer_reconnecting', {

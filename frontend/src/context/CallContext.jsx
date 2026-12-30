@@ -81,7 +81,14 @@ export function CallProvider({ children }) {
   refreshWalletRef.current = refreshWalletBalance;
   const refreshCoinsRef = useRef(refreshCoinsBalance);
   refreshCoinsRef.current = refreshCoinsBalance;
-
+  function isEarnerUser() {
+    try {
+      const g = JSON.parse(localStorage.getItem('user') || '{}').gender;
+      return g === 'female' || g === 'woman';
+    } catch {
+      return false;
+    }
+  }
   function readPersistedCall() {
     try {
       const raw = sessionStorage.getItem('bloop_active_call');
@@ -105,7 +112,7 @@ export function CallProvider({ children }) {
     try {
       const ts = Number(sessionStorage.getItem('bloop_call_ts'));
       if (ts) secondsElapsed = Math.max(0, Math.round((Date.now() - ts) / 1000));
-    } catch {}
+    } catch { }
     return {
       ...persistedCall,
       status: 'reconnecting',
@@ -136,7 +143,10 @@ export function CallProvider({ children }) {
   const iceFlushOffRef = useRef(null); // removes the current call's socket 'connect' ICE-flush listener
   const joinMatchedCallRef = useRef(null); // latest joinMatchedCall for the socket effect
   const [pendingGenderVote, setPendingGenderVote] = useState(null); // { earnerUserId, callId, callDurationSeconds } if earner under investigation
-
+  const rebuildCallRef = useRef(null);
+  const addCameraAfterAnswerRef = useRef(null);
+  const [videoUpgrade, setVideoUpgrade] = useState(null);
+  const [rejoinPrompt, setRejoinPrompt] = useState(null);
   // Keep the ref in sync with state so closures over activeCall always see the latest.
   useEffect(() => {
     activeCallRef.current = activeCall;
@@ -194,7 +204,7 @@ export function CallProvider({ children }) {
           persistedAt: Date.now(),
         })
       );
-    } catch {}
+    } catch { }
   }
 
   // Shared cleanup used by endCall, blockAndEndCall, and connection-failure handler.
@@ -202,6 +212,9 @@ export function CallProvider({ children }) {
   const _teardown = useCallback((call, notifyPeer, opts = {}) => {
     if (tearingDownRef.current) return;
     tearingDownRef.current = true;
+    setRejoinPrompt(null);
+    setVideoUpgrade(null);
+    addCameraAfterAnswerRef.current = null;
     clearTimeout(ringTimeoutRef.current);
     ringTimeoutRef.current = null;
     clearTimeout(earnerRingTimerRef.current);
@@ -239,10 +252,10 @@ export function CallProvider({ children }) {
           setEndedCallMeta((prev) =>
             prev && prev.callId === call.callId
               ? {
-                  ...prev,
-                  coinsSpent: data.coins_charged ?? null,
-                  earnedPaise: data.base_earning_paise ?? null,
-                }
+                ...prev,
+                coinsSpent: data.coins_charged ?? null,
+                earnedPaise: data.base_earning_paise ?? null,
+              }
               : prev
           );
         })
@@ -321,7 +334,7 @@ export function CallProvider({ children }) {
       let myId;
       try {
         myId = JSON.parse(localStorage.getItem('user') || '{}').id;
-      } catch {}
+      } catch { }
       if (data.callerId === myId) return; // we are the caller, ignore
       if (activeCallRef.current && activeCallRef.current.status !== 'ended') {
         if (
@@ -398,7 +411,7 @@ export function CallProvider({ children }) {
           let myId;
           try {
             myId = JSON.parse(localStorage.getItem('user') || '{}').id;
-          } catch {}
+          } catch { }
           if (String(myId) > String(from)) return;
           await mgr.pc.setLocalDescription({ type: 'rollback' });
         }
@@ -425,15 +438,70 @@ export function CallProvider({ children }) {
           let myId;
           try {
             myId = JSON.parse(localStorage.getItem('user') || '{}').id;
-          } catch {}
+          } catch { }
           if (String(myId) > String(from)) return;
           await mgr.pc.setLocalDescription({ type: 'rollback' });
         }
         const answer = await mgr.createAnswer(sdp);
         getSocket()?.emit('call:answer', { callId, sdp: answer, peerId: from, isIceRestart: true });
+        if (addCameraAfterAnswerRef.current === callId) {
+          addCameraAfterAnswerRef.current = null;
+          await addCameraAndOffer(callId, from);
+        }
       } catch (err) {
         console.error('[call] createAnswer (ice restart) failed:', err.message);
       }
+    };
+
+    // Adds our camera to the live call and sends the renegotiation offer. A refused camera leaves us
+    // on video with our camera off — we still see the other person.
+    const addCameraAndOffer = async (callId, peerId) => {
+      const mgr = getManager();
+      try {
+        await mgr.addVideoTrack();
+        setLocalStream(new MediaStream(mgr.localStream.getTracks()));
+      } catch {
+        setActiveCall((prev) => (prev.callId === callId ? { ...prev, isCameraOff: true } : prev));
+        toast.error('Camera blocked — you\'re on video with your camera off. Allow camera access to turn it on.');
+        return;
+      }
+      const offer = await mgr.renegotiate();
+      if (offer) getSocket()?.emit('call:ice_restart_offer', { callId, sdp: offer, peerId });
+    };
+
+    const onVideoPending = ({ callId }) => {
+      if (callId !== activeCallRef.current?.callId) return;
+      setVideoUpgrade({ phase: 'pending', callId });
+    };
+    const onVideoRequest = ({ callId, rateCoinsPerMin }) => {
+      if (callId !== activeCallRef.current?.callId) return;
+      setVideoUpgrade({ phase: 'incoming', callId, rateCoinsPerMin });
+    };
+    const onVideoDeclined = ({ callId }) => {
+      if (callId !== activeCallRef.current?.callId) return;
+      setVideoUpgrade(null);
+      toast.info('They\'d rather stay on audio for now.');
+    };
+    const onVideoDenied = ({ callId, message }) => {
+      if (callId !== activeCallRef.current?.callId) return;
+      setVideoUpgrade(null);
+      toast.error(message || 'Couldn\'t switch to video.');
+    };
+    const onVideoUpgraded = async ({ callId, rateCoinsPerMin }) => {
+      const call = activeCallRef.current;
+      if (!call || callId !== call.callId) return;
+      setVideoUpgrade(null);
+      setActiveCall((prev) => (prev ? { ...prev, callType: 'video', isCameraOff: false, rateCoinsPerMin } : prev));
+      const mgr = getManager();
+      if (mgr.pc && !mgr._videoTrackListener) {
+        mgr._videoTrackListener = true;
+        mgr.pc.addEventListener('track', ({ streams }) => {
+          if (streams[0]) setRemoteStream(new MediaStream(streams[0].getTracks()));
+        });
+      }
+      // The payer offers first; the earner adds its camera after answering that offer.
+      if (isEarnerUser()) addCameraAfterAnswerRef.current = callId;
+      else await addCameraAndOffer(callId, call.peerId);
     };
 
     const onAnswer = async ({ callId, sdp, isIceRestart }) => {
@@ -464,7 +532,7 @@ export function CallProvider({ children }) {
       candidates.forEach((c) =>
         getManager()
           .addIceCandidate(c)
-          .catch(() => {})
+          .catch(() => { })
       );
     };
 
@@ -514,7 +582,7 @@ export function CallProvider({ children }) {
           if (secs >= 45) toast.info('Call ended — your earnings have been saved.');
           else toast.info('Call ended early — it was under a minute, so no charge was made.');
         }
-      } catch {}
+      } catch { }
     };
 
     const onRejected = ({ callId, reason } = {}) => {
@@ -565,306 +633,331 @@ export function CallProvider({ children }) {
         const earner = u?.gender === 'female' || u?.gender === 'woman';
         if (earner && (call?.secondsElapsed ?? 0) >= 45)
           toast.info('Call ended — your earnings have been saved.');
-      } catch {}
+      } catch { }
     };
 
     // Server detected we rejoined during the grace window (page refresh or a socket-only blip).
-    const onCallReconnect = async ({ callId, peerId, peerName, peerPicture, callType, mode }) => {
+    // Same page (network blip): resume silently. After a reload: ask before rejoining.
+    const onCallReconnect = (data) => {
+      const { callId, peerId } = data;
       const mgr = getManager();
-      // Socket-only blip: media never dropped, so keep this call and just tell the peer we're back.
+      const current = activeCallRef.current;
       const live =
-        activeCallRef.current?.callId === callId &&
+        current?.callId === callId &&
         mgr.pc &&
         ['connected', 'connecting', 'new'].includes(mgr.pc.connectionState);
       if (live) {
+        getSocket()?.emit('call:rejoin', { callId });
         getSocket()?.emit('call:reconnect_ready', { callId, peerId });
         return;
       }
+      if (current?.callId === callId && !current.restoredAt) {
+        getSocket()?.emit('call:rejoin', { callId });
+        rebuildCall(data);
+        return;
+      }
+      setRejoinPrompt(data);
+    };
+
+    const rebuildCall = async ({ callId, peerId, peerName, peerPicture, callType, mode }) => {
+      const mgr = getManager();
       _wireManager(mgr, callId, peerId);
       try {
         clearTimeout(mgr._disconnectTimer);
+        const live =
+          activeCallRef.current?.callId === callId &&
+          mgr.pc &&
+          ['connected', 'connecting', 'new'].includes(mgr.pc.connectionState);
+        if (live) {
+          getSocket()?.emit('call:reconnect_ready', { callId, peerId });
+          return;
+        }
+        _wireManager(mgr, callId, peerId);
+        try {
+          clearTimeout(mgr._disconnectTimer);
+          clearTimeout(mgr._iceRestartTimer);
+          clearTimeout(mgr._iceFollowTimer);
+          if (mgr.pc) {
+            try {
+              mgr.pc.close();
+            } catch { }
+            mgr.pc = null;
+          }
+          mgr.pendingCandidates = [];
+          const [stream, iceServers] = await Promise.all([
+            mgr.localStream?.active ? mgr.localStream : mgr.getLocalStream(callType),
+            fetchIceServers(),
+          ]);
+          setLocalStream(stream);
+          mgr.createPeerConnection(iceServers);
+          const stored = sessionStorage.getItem('bloop_call_ts');
+          const elapsedSecs = stored
+            ? Math.max(0, Math.round((Date.now() - Number(stored)) / 1000))
+            : 0;
+          // Keep billing fields (billingEndsAt, rateCoinsPerMin, ...) of a restored call with the same id.
+          setActiveCall((prev) => ({
+            ...(prev?.callId === callId ? prev : {}),
+            callId,
+            peerId,
+            peerName: peerName || 'Unknown',
+            peerPicture: peerPicture || null,
+            callType,
+            mode: mode || 'normal',
+            status: 'active',
+            secondsElapsed: elapsedSecs,
+            isMuted: false,
+            isCameraOff: false,
+            restoredAt: undefined,
+          }));
+          if (!timerRef.current) startTimer();
+          // rebuilt: our PC is new, so the peer must re-offer even if its old PC still reads 'connected'.
+          getSocket()?.emit('call:reconnect_ready', { callId, peerId, rebuilt: true });
+        } catch {
+          /* media unavailable — call will self-end via payer disconnect timer */
+        }
+      };
+      rebuildCallRef.current = rebuildCall;
+
+      // Payer side: earner has reconnected and is ready for a new offer.
+      const onReconnectReady = async ({ callId, rebuilt }) => {
+        const call = activeCallRef.current;
+        if (!call || call.callId !== callId) return;
+        const mgr = getManager();
+        if (!mgr) return;
+        setActiveCall((prev) =>
+          prev ? { ...prev, peerReconnecting: false, status: 'active' } : null
+        );
+        if (!timerRef.current) startTimer();
+        // Peer only lost its socket — the media path is still up (or a fresh negotiation is in
+        // progress), so don't tear it down. A peer that rebuilt its PC always needs a new offer.
+        if (!rebuilt && ['connected', 'connecting'].includes(mgr.pc?.connectionState)) return;
+        // Close the stale PC, create a fresh one (local stream stays alive)
+        clearTimeout(mgr._disconnectTimer);
         clearTimeout(mgr._iceRestartTimer);
         clearTimeout(mgr._iceFollowTimer);
+        mgr._disconnectTimer = null;
         if (mgr.pc) {
           try {
             mgr.pc.close();
-          } catch {}
+          } catch { }
           mgr.pc = null;
         }
         mgr.pendingCandidates = [];
-        const [stream, iceServers] = await Promise.all([
-          mgr.localStream?.active ? mgr.localStream : mgr.getLocalStream(callType),
-          fetchIceServers(),
-        ]);
-        setLocalStream(stream);
+        const iceServers = await fetchIceServers();
+        _wireManager(mgr, callId, call.peerId);
         mgr.createPeerConnection(iceServers);
-        const stored = sessionStorage.getItem('bloop_call_ts');
-        const elapsedSecs = stored
-          ? Math.max(0, Math.round((Date.now() - Number(stored)) / 1000))
-          : 0;
-        // Keep billing fields (billingEndsAt, rateCoinsPerMin, ...) of a restored call with the same id.
-        setActiveCall((prev) => ({
-          ...(prev?.callId === callId ? prev : {}),
-          callId,
-          peerId,
-          peerName: peerName || 'Unknown',
-          peerPicture: peerPicture || null,
-          callType,
-          mode: mode || 'normal',
-          status: 'active',
-          secondsElapsed: elapsedSecs,
-          isMuted: false,
-          isCameraOff: false,
-          restoredAt: undefined,
-        }));
-        if (!timerRef.current) startTimer();
-        // rebuilt: our PC is new, so the peer must re-offer even if its old PC still reads 'connected'.
-        getSocket()?.emit('call:reconnect_ready', { callId, peerId, rebuilt: true });
-      } catch {
-        /* media unavailable — call will self-end via payer disconnect timer */
-      }
-    };
+        const offer = await mgr.createOffer();
+        getSocket()?.emit('call:offer', { callId, sdp: offer, peerId: call.peerId });
+      };
 
-    // Payer side: earner has reconnected and is ready for a new offer.
-    const onReconnectReady = async ({ callId, rebuilt }) => {
-      const call = activeCallRef.current;
-      if (!call || call.callId !== callId) return;
-      const mgr = getManager();
-      if (!mgr) return;
-      setActiveCall((prev) =>
-        prev ? { ...prev, peerReconnecting: false, status: 'active' } : null
-      );
-      if (!timerRef.current) startTimer();
-      // Peer only lost its socket — the media path is still up (or a fresh negotiation is in
-      // progress), so don't tear it down. A peer that rebuilt its PC always needs a new offer.
-      if (!rebuilt && ['connected', 'connecting'].includes(mgr.pc?.connectionState)) return;
-      // Close the stale PC, create a fresh one (local stream stays alive)
-      clearTimeout(mgr._disconnectTimer);
-      clearTimeout(mgr._iceRestartTimer);
-      clearTimeout(mgr._iceFollowTimer);
-      mgr._disconnectTimer = null;
-      if (mgr.pc) {
-        try {
-          mgr.pc.close();
-        } catch {}
-        mgr.pc = null;
-      }
-      mgr.pendingCandidates = [];
-      const iceServers = await fetchIceServers();
-      _wireManager(mgr, callId, call.peerId);
-      mgr.createPeerConnection(iceServers);
-      const offer = await mgr.createOffer();
-      getSocket()?.emit('call:offer', { callId, sdp: offer, peerId: call.peerId });
-    };
+      const onBillingInfo = ({
+        callId,
+        affordableMinutes,
+        rateCoinsPerMin,
+        endsAt,
+        exhaustAt,
+        promoCoins,
+        promoSecs,
+      }) => {
+        setActiveCall((prev) => {
+          if (!prev || prev.callId !== callId) return prev;
+          return {
+            ...prev,
+            billingEndsAt: endsAt,
+            billingExhaustAt: exhaustAt ?? (endsAt ? endsAt - 30_000 : null),
+            affordableMinutes,
+            // The server's (locked, surge-aware) rate — the top-up sheet and remaining-time maths use it
+            rateCoinsPerMin: rateCoinsPerMin || prev.rateCoinsPerMin || null,
+            promoCoins: promoCoins ?? prev.promoCoins ?? 0,
+            promoSecs: promoSecs ?? prev.promoSecs ?? 0,
+          };
+        });
+      };
 
-    const onBillingInfo = ({
-      callId,
-      affordableMinutes,
-      rateCoinsPerMin,
-      endsAt,
-      exhaustAt,
-      promoCoins,
-      promoSecs,
-    }) => {
-      setActiveCall((prev) => {
-        if (!prev || prev.callId !== callId) return prev;
-        return {
-          ...prev,
-          billingEndsAt: endsAt,
-          billingExhaustAt: exhaustAt ?? (endsAt ? endsAt - 30_000 : null),
-          affordableMinutes,
-          // The server's (locked, surge-aware) rate — the top-up sheet and remaining-time maths use it
-          rateCoinsPerMin: rateCoinsPerMin || prev.rateCoinsPerMin || null,
-          promoCoins: promoCoins ?? prev.promoCoins ?? 0,
-          promoSecs: promoSecs ?? prev.promoSecs ?? 0,
-        };
-      });
-    };
+      const onPeerMuted = ({ muted }) => {
+        setActiveCall((prev) => (prev ? { ...prev, peerIsMuted: !!muted } : null));
+      };
 
-    const onPeerMuted = ({ muted }) => {
-      setActiveCall((prev) => (prev ? { ...prev, peerIsMuted: !!muted } : null));
-    };
+      // Matchmaking match (audio/video): this tab's search found an earner who accepted (consent holds
+      // done) — join as the caller. Only the searching socket receives this event.
+      const onMatchmakingMatched = (data) => {
+        joinMatchedCallRef.current?.(data);
+      };
 
-    // Matchmaking match (audio/video): this tab's search found an earner who accepted (consent holds
-    // done) — join as the caller. Only the searching socket receives this event.
-    const onMatchmakingMatched = (data) => {
-      joinMatchedCallRef.current?.(data);
-    };
-
-    // Earner refreshed mid-ring: the server re-sends the ring with the time it has left.
-    const onRingRestored = ({
-      callId,
-      callerId,
-      callerName,
-      callerPicture,
-      surface,
-      ringRemainingMs,
-      ringGroup,
-    } = {}) => {
-      if (!callId || !callerId || !(ringRemainingMs > 0) || activeCallRef.current) return;
-      onInitiate({
+      // Earner refreshed mid-ring: the server re-sends the ring with the time it has left.
+      const onRingRestored = ({
         callId,
         callerId,
         callerName,
         callerPicture,
-        callType: surface,
-        mode: 'matchmaking',
-        ringGroup: ringGroup !== false,
-        ringDismissMs: ringRemainingMs,
-      });
-    };
+        surface,
+        ringRemainingMs,
+        ringGroup,
+      } = {}) => {
+        if (!callId || !callerId || !(ringRemainingMs > 0) || activeCallRef.current) return;
+        onInitiate({
+          callId,
+          callerId,
+          callerName,
+          callerPicture,
+          callType: surface,
+          mode: 'matchmaking',
+          ringGroup: ringGroup !== false,
+          ringDismissMs: ringRemainingMs,
+        });
+      };
 
-    // A block between me and the other party, made anywhere (not just the call screen), ends our
-    // active call through the normal end path (peer notified, /calls/end settles up to now) and
-    // drops any ring from them. blockService sends { userId: <other party>, blockerId, blockedId, blocked }.
-    const onBlockChanged = ({ userId, blockerId, blockedId, blocked } = {}) => {
-      if (!blocked) return;
-      let myId;
-      try {
-        myId = String(JSON.parse(localStorage.getItem('user') || '{}').id || '');
-      } catch {
-        myId = '';
-      }
-      const other =
-        userId != null
-          ? String(userId)
-          : String(blockerId) === myId
-            ? String(blockedId)
-            : String(blockedId) === myId
-              ? String(blockerId)
-              : null;
-      if (!other || other === myId) return;
-      const call = activeCallRef.current;
-      if (call && String(call.peerId) === other) _teardown(call, true, { skipFeedback: true });
-      if (incomingCallRef.current && String(incomingCallRef.current.callerId) === other) {
+      // A block between me and the other party, made anywhere (not just the call screen), ends our
+      // active call through the normal end path (peer notified, /calls/end settles up to now) and
+      // drops any ring from them. blockService sends { userId: <other party>, blockerId, blockedId, blocked }.
+      const onBlockChanged = ({ userId, blockerId, blockedId, blocked } = {}) => {
+        if (!blocked) return;
+        let myId;
+        try {
+          myId = String(JSON.parse(localStorage.getItem('user') || '{}').id || '');
+        } catch {
+          myId = '';
+        }
+        const other =
+          userId != null
+            ? String(userId)
+            : String(blockerId) === myId
+              ? String(blockedId)
+              : String(blockedId) === myId
+                ? String(blockerId)
+                : null;
+        if (!other || other === myId) return;
+        const call = activeCallRef.current;
+        if (call && String(call.peerId) === other) _teardown(call, true, { skipFeedback: true });
+        if (incomingCallRef.current && String(incomingCallRef.current.callerId) === other) {
+          clearTimeout(earnerRingTimerRef.current);
+          earnerRingTimerRef.current = null;
+          setIncomingCall(null);
+        }
+      };
+
+      socket.on('call:initiate', onInitiate);
+      socket.on('call:accept', onAccept);
+      socket.on('call:offer', onOffer);
+      socket.on('call:ice_restart_offer', onIceRestartOffer);
+      socket.on('call:answer', onAnswer);
+      socket.on('call:ice', onIce);
+      socket.on('call:ice_batch', onIceBatch);
+      socket.on('call:end', onEnd);
+      socket.on('call:force_end', onForceEnd);
+      socket.on('call:rejected', onRejected);
+      socket.on('call:face_status', onFaceStatus);
+      socket.on('call:reconnect', onCallReconnect);
+      socket.on('call:reconnect_ready', onReconnectReady);
+      socket.on('call:billing_info', onBillingInfo);
+      socket.on('call:peer_muted', onPeerMuted);
+      socket.on('call:peer_reconnecting', onPeerReconnecting);
+      socket.on('call:peer_gone', onPeerGone);
+      socket.on('matchmaking:matched', onMatchmakingMatched);
+      socket.on('matchmaking:earner:ring_restored', onRingRestored);
+      socket.on('block:changed', onBlockChanged);
+
+      const onCancel = () => {
         clearTimeout(earnerRingTimerRef.current);
         earnerRingTimerRef.current = null;
         setIncomingCall(null);
-      }
-    };
+      };
+      socket.on('call:cancel', onCancel);
 
-    socket.on('call:initiate', onInitiate);
-    socket.on('call:accept', onAccept);
-    socket.on('call:offer', onOffer);
-    socket.on('call:ice_restart_offer', onIceRestartOffer);
-    socket.on('call:answer', onAnswer);
-    socket.on('call:ice', onIce);
-    socket.on('call:ice_batch', onIceBatch);
-    socket.on('call:end', onEnd);
-    socket.on('call:force_end', onForceEnd);
-    socket.on('call:rejected', onRejected);
-    socket.on('call:face_status', onFaceStatus);
-    socket.on('call:reconnect', onCallReconnect);
-    socket.on('call:reconnect_ready', onReconnectReady);
-    socket.on('call:billing_info', onBillingInfo);
-    socket.on('call:peer_muted', onPeerMuted);
-    socket.on('call:peer_reconnecting', onPeerReconnecting);
-    socket.on('call:peer_gone', onPeerGone);
-    socket.on('matchmaking:matched', onMatchmakingMatched);
-    socket.on('matchmaking:earner:ring_restored', onRingRestored);
-    socket.on('block:changed', onBlockChanged);
+      // Global queue: ring ended (accepted elsewhere, timeout, or payer cancelled)
+      const onRingEnd = ({ callId } = {}) => {
+        if (incomingCallRef.current?.callId === callId || !callId) {
+          clearTimeout(earnerRingTimerRef.current);
+          earnerRingTimerRef.current = null;
+          setIncomingCall(null);
+        }
+      };
+      socket.on('call:ring_end', onRingEnd);
 
-    const onCancel = () => {
-      clearTimeout(earnerRingTimerRef.current);
-      earnerRingTimerRef.current = null;
-      setIncomingCall(null);
-    };
-    socket.on('call:cancel', onCancel);
-
-    // Global queue: ring ended (accepted elsewhere, timeout, or payer cancelled)
-    const onRingEnd = ({ callId } = {}) => {
-      if (incomingCallRef.current?.callId === callId || !callId) {
-        clearTimeout(earnerRingTimerRef.current);
-        earnerRingTimerRef.current = null;
-        setIncomingCall(null);
-      }
-    };
-    socket.on('call:ring_end', onRingEnd);
-
-    const onFriendRequest = (payload) => {
-      setIncomingFriendRequests((prev) =>
-        prev.some((r) => r.requestId === payload.requestId) ? prev : [...prev, payload]
-      );
-      if (activeCallRef.current?.peerId !== String(payload.senderId)) {
-        toast.info(`${payload.senderName} wants to be friends`);
-      }
-    };
-
-    const onFriendRequestResponse = (payload) => {
-      // Suppress toast when in a call AND the response is from the current peer —
-      // CallOverlay already handles that case with button state feedback.
-      const inCallWithPeer =
-        activeCallRef.current &&
-        String(payload.responderId) === String(activeCallRef.current.peerId);
-      if (!inCallWithPeer) {
-        toast.info(
-          payload.status === 'accepted' ? 'Friend request accepted' : 'Friend request declined'
+      const onFriendRequest = (payload) => {
+        setIncomingFriendRequests((prev) =>
+          prev.some((r) => r.requestId === payload.requestId) ? prev : [...prev, payload]
         );
-      }
-    };
+        if (activeCallRef.current?.peerId !== String(payload.senderId)) {
+          toast.info(`${payload.senderName} wants to be friends`);
+        }
+      };
 
-    socket.on('friend:request', onFriendRequest);
-    socket.on('friend:request_response', onFriendRequestResponse);
+      const onFriendRequestResponse = (payload) => {
+        // Suppress toast when in a call AND the response is from the current peer —
+        // CallOverlay already handles that case with button state feedback.
+        const inCallWithPeer =
+          activeCallRef.current &&
+          String(payload.responderId) === String(activeCallRef.current.peerId);
+        if (!inCallWithPeer) {
+          toast.info(
+            payload.status === 'accepted' ? 'Friend request accepted' : 'Friend request declined'
+          );
+        }
+      };
 
-    // Join / leave status-watcher rooms immediately when friendship changes
-    // so user_status_change events arrive without requiring a full reconnect.
-    const onFriendAccepted = ({ userIdA, userIdB }) => {
-      let myId;
-      try {
-        myId = JSON.parse(localStorage.getItem('user') || '{}').id;
-      } catch {}
-      const otherId = String(userIdA) === String(myId) ? userIdB : userIdA;
-      socket.emit('friend:join_status_room', { friendId: otherId });
-    };
-    const onFriendRemoved = ({ userIdA, userIdB }) => {
-      let myId;
-      try {
-        myId = JSON.parse(localStorage.getItem('user') || '{}').id;
-      } catch {}
-      const otherId = String(userIdA) === String(myId) ? userIdB : userIdA;
-      socket.emit('friend:leave_status_room', { friendId: otherId });
-    };
-    socket.on('friend:accepted', onFriendAccepted);
-    socket.on('friend:removed', onFriendRemoved);
+      socket.on('friend:request', onFriendRequest);
+      socket.on('friend:request_response', onFriendRequestResponse);
 
-    const onEarnerOnline = ({ earnerName }) => {
-      toast.info(`${earnerName} is live now!`);
-    };
-    socket.on('notification:earner_online', onEarnerOnline);
+      // Join / leave status-watcher rooms immediately when friendship changes
+      // so user_status_change events arrive without requiring a full reconnect.
+      const onFriendAccepted = ({ userIdA, userIdB }) => {
+        let myId;
+        try {
+          myId = JSON.parse(localStorage.getItem('user') || '{}').id;
+        } catch { }
+        const otherId = String(userIdA) === String(myId) ? userIdB : userIdA;
+        socket.emit('friend:join_status_room', { friendId: otherId });
+      };
+      const onFriendRemoved = ({ userIdA, userIdB }) => {
+        let myId;
+        try {
+          myId = JSON.parse(localStorage.getItem('user') || '{}').id;
+        } catch { }
+        const otherId = String(userIdA) === String(myId) ? userIdB : userIdA;
+        socket.emit('friend:leave_status_room', { friendId: otherId });
+      };
+      socket.on('friend:accepted', onFriendAccepted);
+      socket.on('friend:removed', onFriendRemoved);
 
-    return () => {
-      socket.off('connect', onConnect);
-      socket.off('call:initiate', onInitiate);
-      socket.off('call:accept', onAccept);
-      socket.off('call:offer', onOffer);
-      socket.off('call:ice_restart_offer', onIceRestartOffer);
-      socket.off('call:answer', onAnswer);
-      socket.off('call:ice', onIce);
-      socket.off('call:ice_batch', onIceBatch);
-      socket.off('call:end', onEnd);
-      socket.off('call:force_end', onForceEnd);
-      socket.off('call:rejected', onRejected);
-      socket.off('call:cancel', onCancel);
-      socket.off('call:ring_end', onRingEnd);
-      socket.off('call:face_status', onFaceStatus);
-      socket.off('call:reconnect', onCallReconnect);
-      socket.off('call:reconnect_ready', onReconnectReady);
-      socket.off('call:billing_info', onBillingInfo);
-      socket.off('call:peer_muted', onPeerMuted);
-      socket.off('call:peer_reconnecting', onPeerReconnecting);
-      socket.off('call:peer_gone', onPeerGone);
-      socket.off('matchmaking:matched', onMatchmakingMatched);
-      socket.off('matchmaking:earner:ring_restored', onRingRestored);
-      socket.off('block:changed', onBlockChanged);
-      iceFlushOffRef.current?.();
-      iceFlushOffRef.current = null;
-      socket.off('friend:request', onFriendRequest);
-      socket.off('friend:request_response', onFriendRequestResponse);
-      socket.off('friend:accepted', onFriendAccepted);
-      socket.off('friend:removed', onFriendRemoved);
-      socket.off('notification:earner_online', onEarnerOnline);
-    };
-  }, [startTimer, _teardown]); // eslint-disable-line react-hooks/exhaustive-deps
+      const onEarnerOnline = ({ earnerName }) => {
+        toast.info(`${earnerName} is live now!`);
+      };
+      socket.on('notification:earner_online', onEarnerOnline);
+
+      return () => {
+        socket.off('connect', onConnect);
+        socket.off('call:initiate', onInitiate);
+        socket.off('call:accept', onAccept);
+        socket.off('call:offer', onOffer);
+        socket.off('call:ice_restart_offer', onIceRestartOffer);
+        socket.off('call:answer', onAnswer);
+        socket.off('call:ice', onIce);
+        socket.off('call:ice_batch', onIceBatch);
+        socket.off('call:end', onEnd);
+        socket.off('call:force_end', onForceEnd);
+        socket.off('call:rejected', onRejected);
+        socket.off('call:cancel', onCancel);
+        socket.off('call:ring_end', onRingEnd);
+        socket.off('call:face_status', onFaceStatus);
+        socket.off('call:reconnect', onCallReconnect);
+        socket.off('call:reconnect_ready', onReconnectReady);
+        socket.off('call:billing_info', onBillingInfo);
+        socket.off('call:peer_muted', onPeerMuted);
+        socket.off('call:peer_reconnecting', onPeerReconnecting);
+        socket.off('call:peer_gone', onPeerGone);
+        socket.off('matchmaking:matched', onMatchmakingMatched);
+        socket.off('matchmaking:earner:ring_restored', onRingRestored);
+        socket.off('block:changed', onBlockChanged);
+        iceFlushOffRef.current?.();
+        iceFlushOffRef.current = null;
+        socket.off('friend:request', onFriendRequest);
+        socket.off('friend:request_response', onFriendRequestResponse);
+        socket.off('friend:accepted', onFriendAccepted);
+        socket.off('friend:removed', onFriendRemoved);
+        socket.off('notification:earner_online', onEarnerOnline);
+      };
+    }, [startTimer, _teardown]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const _wireManager = useCallback(
     (mgr, callId, peerId) => {
@@ -1082,7 +1175,7 @@ export function CallProvider({ children }) {
         } else if (code === 'COIN_DEBT') {
           _showCallError(
             err?.response?.data?.error ||
-              'A refunded purchase left coins unpaid — buy coins to keep calling'
+            'A refunded purchase left coins unpaid — buy coins to keep calling'
           );
           window.dispatchEvent(
             new CustomEvent('call:insufficient_coins', { detail: { callId, debt: true } })
@@ -1206,7 +1299,7 @@ export function CallProvider({ children }) {
     localStorage.setItem('notif_permission_asked', '1');
     try {
       await Notification.requestPermission();
-    } catch {}
+    } catch { }
     const pending = pendingCallRef.current;
     pendingCallRef.current = null;
     if (pending)

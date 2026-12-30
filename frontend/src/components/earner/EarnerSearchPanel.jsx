@@ -226,8 +226,8 @@ function MatchingOn({ boost = 1, bonusMinutes = 0, paidMinutes = 0, c, t, stats,
   const shown = picker ? picker.opts.filter(o => !q || picker.label(o.value).toLowerCase().includes(q)) : [];
 
   const itemBase = { minWidth: 0, paddingLeft: 9, borderTop: 'none', borderRight: 'none', borderBottom: 'none', background: 'none', textAlign: 'left', fontFamily: 'inherit', cursor: 'pointer' };
-  const kStyle = { fontSize: 10.5, fontWeight: 600, color: c.muted };
-  const vStyle = active => ({ fontSize: 13, fontWeight: active ? 700 : 500, color: active ? c.ink : c.sub, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' });
+  const kStyle = { fontSize: 10.5, fontWeight: 500, color: darkMode? '#5eead4' : '#0F766E'  };
+  const vStyle = (active,wrap) => ({ fontSize: 13, fontWeight: active ? 700 : 500, color: active ? c.ink : c.sub, ...(wrap ? {} : { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }) });
   const optionRow = selected => ({ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '10px', borderRadius: 12, border: 'none',
     background: selected ? c.brandSoft : 'transparent', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' });
   const mark = (selected, multi) => (multi ? (
@@ -285,7 +285,7 @@ function MatchingOn({ boost = 1, bonusMinutes = 0, paidMinutes = 0, c, t, stats,
             style={{ ...itemBase, borderLeft: `2px solid ${item.on ? (item.key === 'safe' && item.on ? AMBER : item.color) : c.line}`, display: 'flex', alignItems: 'center', gap: 8 }}>
             <span style={{ flex: 1, minWidth: 0 }}>
               <span style={{ ...kStyle, display: 'block', color: item.color }}>{item.k}</span>
-              <span style={{ ...vStyle(item.on), display: 'block', color: item.key === 'safe' && item.on ? AMBER : undefined }}>{item.v}</span>
+              <span style={{ ...vStyle(item.on), display: 'block',...( item.key === 'safe' && item.on ? { color: AMBER } : {})}}>{item.v}</span>
             </span>
             <MiniSwitch on={item.on} c={c} />
           </button>
@@ -301,7 +301,7 @@ function MatchingOn({ boost = 1, bonusMinutes = 0, paidMinutes = 0, c, t, stats,
               style={{ ...itemBase, borderLeft: `2px solid ${item.any ? c.line : c.brandSoft}`, display: 'flex', alignItems: 'center', gap: 8 }}>
               <span style={{ flex: 1, minWidth: 0 }}>
                 <span style={{ ...kStyle, display: 'block' }}>{item.k}</span>
-                <span style={{ ...vStyle(item.any), display: 'block', ...(item.highlight && !item.any ? { color: BRAND } : {}) }}>{item.v}</span>
+                <span style={{ ...vStyle(item.any, item.multi), display: 'block', color: darkMode ? '#fdba9e' : '#7E2749'}}>{item.v}</span>
               </span>
               <span aria-hidden style={{ flexShrink: 0, width: 24, height: 24, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: c.fill2, color: BRAND }}>
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9" /></svg>

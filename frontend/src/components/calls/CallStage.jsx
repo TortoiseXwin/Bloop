@@ -75,7 +75,7 @@ function Connector({ state, t }) {
   return (
     <div style={{ flex: 1, position: 'relative', height: 6, marginBottom: 22 }}>
       <div style={{ position: 'absolute', left: 0, right: 0, top: 2, height: 2, borderRadius: 2, background: line, transition: 'background .4s' }} />
-      {state === 'waiting' && [0, 0.6, 1.2].map(d => (
+      {state === 'waiting' && [0, 0.6, 1.2].map((d ,i) => (
         <span key={d} style={{ position: 'absolute', top: 8, width: 6, height: 6, borderRadius: '50%', background: DOTS[i % 3], opacity: 0, animation: `csTravel 1.8s ${d}s ease-in-out infinite` }} />
       ))}
     </div>

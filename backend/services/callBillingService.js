@@ -16,6 +16,7 @@ const tierCycleConfig = require('../config/tierCycleConfig');
 const coinHolds = require('./coinHoldService');
 const { accrueCallMinutes } = require('./earnerMinutesService');
 const { CALL_BILLING } = require('./runtimeConfig');
+const callPause = require('./callPause');
 
 // Demand boost: during a boost window every paid audio/video minute accrues to the earner at the schedule
 // multiplier (1.5x = 1.5 minutes of pay per real minute). Tier-progress minutes use the same multiplier
@@ -30,6 +31,17 @@ async function earnerBoostMultiplier(db, callType) {
     console.error('[billing] boost multiplier unavailable, paying 1x:', err.message);
     return 1;
   }
+}
+
+function switchSplit(session,videoRate)
+{
+  if(session.video_switch_secs == null || session.call_type !== 'video') return null;
+  const audioSecs = Match.max(0, Number(session.video_switch_secs) || 0);
+  const ratio = (Number(session.switch_audio_rate_coins) || PAYER_RATES.audio.standard) / videoRate;
+  return {
+    audioSecs,
+    toEquiv: (x) => (x === Infinity ? Infinity : Match.floor(Math.min(x,audioSecs) * ratio + Math.max(0,x - audioSecs))),
+  };
 }
 
 function payerRate(surface, lockedRate) {
@@ -157,7 +169,7 @@ function fundedBilling({ seconds, rate, earnerRate, regularBalance, promoBalance
 async function settlePaidCall(client, session, { duration, maxSeconds = Infinity, reasonSuffix = '' }) {
   const callId = session.id;
   if (!callId || !session.caller_uuid || !session.receiver_uuid) throw new Error('settlePaidCall: incomplete session');
-  const dur = Math.floor(Math.max(0, Number(duration) || 0));
+  const dur = Math.floor(Math.max(0, Number(duration) || 0)-(await callPause.pausedSecs(callId)));
 
   // Rates are frozen at call start; a call that missed the capture is frozen now (honours TIER_PAYOUT_ENABLED).
   if (!session.earner_tier_at_start) {
@@ -166,19 +178,38 @@ async function settlePaidCall(client, session, { duration, maxSeconds = Infinity
     session.earner_audio_rate_paise_per_min = cap.audioPaisePerMin;
     session.earner_video_rate_paise_per_min = cap.videoPaisePerMin;
   }
-  const earnerRate = Number(session.call_type === 'video'
+  let earnerRate = Number(session.call_type === 'video'
     ? session.earner_video_rate_paise_per_min
     : session.earner_audio_rate_paise_per_min) || 0;
   const rate = payerRate(session.call_type, session.locked_rate_coins);
+
+  // Upgraded audio -> video: bill in video-rate-equivalent seconds and blend the earner rate so each
+// segment is paid at its own rate.
+const split = switchSplit(session, rate);
+let seconds = dur;
+let cap = maxSeconds;
+if (split) {
+  seconds = split.toEquiv(dur);
+  cap = split.toEquiv(maxSeconds);
+  const a = Math.min(split.audioSecs, dur);
+  const eA = Number(session.earner_audio_rate_paise_per_min) || 0;
+  earnerRate = seconds > 0 ? (a * eA + (dur - a) * earnerRate) / seconds : earnerRate;
+}
+
 
   // The match-time hold is settled before the payer row is locked (lock order) and in the same
   // transaction as the charge, so it can never be released twice or left behind.
   await coinHolds.settle(client, callId, 'converted');
   const payer = await lockPayerBalance(client, session.caller_uuid);
   const billing = fundedBilling({
-    seconds: dur, maxSeconds, rate, earnerRate,
+    seconds, maxSeconds: cap, rate, earnerRate,
     regularBalance: Number(payer.coin_balance), promoBalance: Number(payer.promotional_coin_balance),
   });
+  if (split) {
+  // Earner minutes accrue as video minutes worth exactly the blended earning.
+  const eV = Number(session.earner_video_rate_paise_per_min) || 0;
+  if (eV > 0) billing.paidSeconds = Math.floor(billing.baseEarningPaise * 60 / eV);
+}
   const { coins, promoSecsUsed, promoCoinsUsed, regularCoinsUsed, chargeableSeconds } = billing;
   // What the earner is paid for this call, boosted when a demand-boost window is running.
   const boostMultiplier = billing.paidSeconds > 0 ? await earnerBoostMultiplier(client, session.call_type) : 1;
@@ -251,7 +282,7 @@ async function settlePaidCall(client, session, { duration, maxSeconds = Infinity
 // Settles a free call (earner_free / timepass) inside the caller's transaction.
 async function settleFreeCall(client, session, duration) {
   const cap = session.mode === 'earner_free' ? CALL_BILLING.EARNER_FREE_MAX_SECS : Infinity;
-  const dur = Math.floor(Math.max(0, Math.min(Number(duration) || 0, cap)));
+  const dur = Math.floor(Math.max(0, Math.min((Number(duration) || 0) - (await callPause.pausedSecs(session.id)), cap)));
   await coinHolds.settle(client, session.id, 'released');
   const upd = await client.query(
     `UPDATE call_sessions SET status='ended', ended_at=NOW(),
@@ -303,7 +334,7 @@ function afterFreeSettle(pool, session, duration, tag = 'settle') {
 }
 
 module.exports = {
-  payerRate, lockPayerBalance, fundedBilling, fundedSecondsFor, minimumBalanceCheck,
+  payerRate, switchSplit, lockPayerBalance, fundedBilling, fundedSecondsFor, minimumBalanceCheck,
   startFundingCheck, closeUnfundedCall,
   settlePaidCall, settleFreeCall, afterPaidSettle, afterFreeSettle,
   CALL_BILLING,
