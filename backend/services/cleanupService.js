@@ -733,7 +733,7 @@ function initCleanupService(pool, redisClient, io) {
                 // must not be billed (the call never actually connected).
                 const lockResult = await txClient.query(
                     `SELECT cs.id, cs.caller_uuid,cs.video_switch_secs,cs.switch_audio_rate_coins, cs.receiver_uuid, cs.call_type, cs.mode,
-                        cs.locked_rate_coins, cs.started_at, cs.billing_ended,
+                        cs.locked_rate_coins, cs.started_at, cs.billing_ended_at,
                         cs.earner_tier_at_start,
                         cs.earner_audio_rate_paise_per_min,
                         cs.earner_video_rate_paise_per_min,
@@ -768,7 +768,7 @@ function initCleanupService(pool, redisClient, io) {
                 }
 
                 // Billing-registration marker. Both billing-start paths (PUT /calls/:id/start and
-                // the socket call:offer handler) add the call to call:billing_watchlist; billing_ended
+                // the socket call:offer handler) add the call to call:billing_watchlist; billing_ended_at
                 // (re-arm/rescore) and earner_tier_at_start (PUT /start) are only written once the
                 // call actually connected. With none of them the call never registered billing -
                 // e.g. a matchmaking row set active at accept but stuck in a consent hold - so close
@@ -782,7 +782,7 @@ function initCleanupService(pool, redisClient, io) {
                     continue;
                 }
 
-                if (watchScore == null && !session.billing_ended && !session.earner_tier_at_start) {
+                if (watchScore == null && !session.billing_ended_at && !session.earner_tier_at_start) {
                     await coinHolds.settle(txClient, callId, 'released');
                     await txClient.query(
                         `UPDATE call_sessions
@@ -815,8 +815,8 @@ function initCleanupService(pool, redisClient, io) {
                     continue;
                 }
 
-                const maxSeconds = session.started_at && session.billing_ended
-                    ? Math.max(0, (new Date(session.billing_ended) - new Date(session.started_at)) / 1000) : Infinity;
+                const maxSeconds = session.started_at && session.billing_ended_at
+                    ? Math.max(0, (new Date(session.billing_ended_at) - new Date(session.started_at)) / 1000) : Infinity;
                 const settled = await settlePaidCall(txClient, session, { duration, maxSeconds, reasonSuffix: ':auto_closed' });
                 await txClient.query('COMMIT');
                 if (duration >= EARNER_MIN_CALL_SECONDS) recomputeVerificationAsync(pgPool, session.caller_uuid, session.receiver_uuid);
@@ -959,7 +959,7 @@ return 1
             const lockResult = await txClient.query(
                 `SELECT cs.id, cs.caller_uuid, cs.receiver_uuid, cs.call_type, cs.mode,
                     cs.locked_rate_coins,cs.video_switch_secs,
-                    cs.switch_audio_rate_coins, cs.started_at, cs.billing_ended,
+                    cs.switch_audio_rate_coins, cs.started_at, cs.billing_ended_at,
                     cs.earner_audio_rate_paise_per_min,
                     cs.earner_video_rate_paise_per_min,
                     cs.earner_tier_at_start,
@@ -1135,7 +1135,7 @@ return 1
             try {
                 await lockClient.query('BEGIN');
                 const { rowCount } = await lockClient.query(
-                    `UPDATE call_sessions SET billing_ended = $1
+                    `UPDATE call_sessions SET billing_ended_at = $1
                   WHERE id = $2 AND status = 'active'`,
                     [new Date(newEndAt), callId]
                 );

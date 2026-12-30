@@ -95,7 +95,7 @@ router.post('/end', authenticate, async (req, res) => {
       //   * If REST /end wins lock first: sweeper uses SKIP LOCKED, finds no matching row (status
       //     already 'active' is gone after commit), returns null - no billing.
       const lockResult = await client.query(
-        `SELECT status, started_at, billing_endat, call_type, caller_uuid, receiver_uuid,
+        `SELECT status, started_at, billing_ended_at, call_type, caller_uuid, receiver_uuid,
                 mode,
                 earner_tier_at_start,
                 earner_audio_rate_paise_per_min,
@@ -172,8 +172,8 @@ router.post('/end', authenticate, async (req, res) => {
       }
 
       // Paid call. No started_at = media never began: nothing is billable, whatever the client reports.
-      const maxSeconds = locked.started_at && locked.billing_endat
-        ? Math.max(0, (new Date(locked.billing_endat) - new Date(locked.started_at)) / 1000)
+      const maxSeconds = locked.started_at && locked.billing_ended_at
+        ? Math.max(0, (new Date(locked.billing_ended_at) - new Date(locked.started_at)) / 1000)
         : Infinity;
       const settled = await settlePaidCall(client, sess, { duration: elapsed, maxSeconds });
       const { coins, promoSecsUsed, promoMinsUsed, promoCoinsUsed, baseEarningPaise } = settled;
