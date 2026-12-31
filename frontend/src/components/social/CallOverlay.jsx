@@ -1181,7 +1181,7 @@ export default function CallOverlay() {
     isVideo && !isEarner && isActive && {
       key: 'video', label: videoUpgrade?.phase === 'pending' ? 'Asking…' : 'Video',
       icon: <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><polygon points="23 7 16 12 23 17 23 7" /><rect x="1" y="5" width="15" height="14" rx="2" /></svg>,
-      onClic: () => { if (!videoUpgrade) requestVideo(); }
+      onClick: () => { if (!videoUpgrade) requestVideo(); }
     },
     {
       key: 'prefs', label: 'Preferences', ariaLabel: 'Edit preferences',
@@ -1337,6 +1337,7 @@ export default function CallOverlay() {
                 <PeerIntro darkMode={darkMode} name={activeCall.peerName}
                   purpose={peerProfile.match_purpose} vibe={peerProfile.match_mood}
                   safeMode={!!peerProfile.safe_mode} funMode={!!peerProfile.naughty_mode} />
+              )}
               {isActive && !isVideo && videoUpgrade?.phase === 'pending' && (
                 <Notice darkMode={darkMode} tone="brand"
                   icon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

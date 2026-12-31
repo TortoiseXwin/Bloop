@@ -715,7 +715,8 @@ export function CallProvider({ children }) {
         } catch {
           /* media unavailable — call will self-end via payer disconnect timer */
         }
-      };
+      } catch{}
+    };
       rebuildCallRef.current = rebuildCall;
 
       // Payer side: earner has reconnected and is ready for a new offer.
