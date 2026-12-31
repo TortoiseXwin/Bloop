@@ -1086,7 +1086,7 @@ export function CallProvider({ children }) {
         status: 'ringing',
         secondsElapsed: 0,
         isMuted: false,
-        isCameraOff: false,
+        isCameraOff: callType === 'video',
         maxDurationSecs: options.maxDurationSecs || null,
         ringTimeoutMs: RING_TIMEOUT_MS,
       };
@@ -1120,7 +1120,7 @@ export function CallProvider({ children }) {
           mgr.hangup();
           return;
         }
-
+        if (callType === 'video') stream.VideoTracks().forEach(t => {t.enabled = false;});
         setLocalStream(stream);
         mgr.createPeerConnection(iceServers);
 
@@ -1240,7 +1240,7 @@ export function CallProvider({ children }) {
         status: 'connecting',
         secondsElapsed: 0,
         isMuted: false,
-        isCameraOff: false,
+        isCameraOff: surface === 'video',
       };
       activeCallRef.current = call;
       setActiveCall(call);
@@ -1254,6 +1254,7 @@ export function CallProvider({ children }) {
           mgr.hangup();
           return;
         }
+        if (surface === 'video') stream.VideoTracks().forEach(t => {t.enabled = false;});
         setLocalStream(stream);
         mgr.createPeerConnection(iceServers);
         const offer = await mgr.createOffer();

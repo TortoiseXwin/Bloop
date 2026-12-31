@@ -43,8 +43,7 @@ const ICON_SPEAKER_MUTE = <svg width="19" height="19" viewBox="0 0 24 24" fill="
 const ICON_EARPIECE = <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
   <path d="M3 18v-6a9 9 0 0 1 18 0v6" /><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" /></svg>;
 
-const iconCamera = off => <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"><path d="M23 7l-7 5 7 5V7z" />
-  <rect x="1" y="5" width="15" height="14" rx="2" />{off && <line x1="1" y1="1" x2="23" y2="23" />}</svg>;
+const iconCamera = off => <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h412-3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4" />{off && <line x1="1" y1="1" x2="23" y2="23" />}</svg>;
 
 const ICON_HANGUP = <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18" aria-hidden><path d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08a.996.996 0 0 1 0-1.41C2.8 8.11 7.12 6 12 6s9.2 2.11 11.71 4.67c.18.18.29.43.29.71 0 .28-.11.53-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28a11.27 11.27 0 0 0-2.66-1.85.998.998 0 0 1-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z" /></svg>;
 

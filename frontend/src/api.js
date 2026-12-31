@@ -363,6 +363,7 @@ export const premiumChatAPI = {
     api.patch(`/premium-chat/messages/${messageId}`, { body: 'E2EE', ...encryptedPayload(ciphertext, nonce) }),
   muteThread: (threadId) => api.post(`/premium-chat/threads/${threadId}/mute`),
   toggleReadReceipts: () => api.post('/premium-chat/me/read-receipts'),
+  ensureThread: (earnerId) => api.post(`/premium-chat/threads/${earnerId}/ensure`),
 };
 
 export const ratingsAPI = {
