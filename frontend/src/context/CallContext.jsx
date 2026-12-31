@@ -1439,6 +1439,34 @@ export function CallProvider({ children }) {
     setActiveCall((prev) => (prev ? { ...prev, isCameraOff: off } : null));
   }, []);
 
+  const requestVideo = useCallback(() => {
+  const { callId } = activeCallRef.current || {};
+  if (!callId) return;
+  getSocket()?.emit('call:video_request', { callId });
+}, []);
+
+const respondVideo = useCallback((accept) => {
+  const up = videoUpgrade;
+  if (!up?.callId) return;
+  getSocket()?.emit('call:video_respond', { callId: up.callId, accept });
+  if (!accept) setVideoUpgrade(null);
+}, [videoUpgrade]);
+
+const acceptRejoin = useCallback(() => {
+  const p = rejoinPrompt;
+  if (!p) return;
+  setRejoinPrompt(null);
+  getSocket()?.emit('call:rejoin', { callId: p.callId });
+  rebuildCallRef.current?.(p);
+}, [rejoinPrompt]);
+
+const declineRejoin = useCallback(() => {
+  const p = rejoinPrompt;
+  if (!p) return;
+  setRejoinPrompt(null);
+  _teardown({ callId: p.callId, peerId: p.peerId }, true);
+}, [rejoinPrompt, _teardown]);
+
   const reportFaceVisible = useCallback((visible) => {
     const socket = getSocket();
     const { callId, peerId } = activeCallRef.current || {};
@@ -1531,6 +1559,12 @@ export function CallProvider({ children }) {
         clearPendingGenderVote: () => setPendingGenderVote(null),
         incomingFriendRequests,
         dismissFriendRequest,
+        rejoinPrompt,
+        videoUpgrade,
+        requestVideo,
+        respondVideo,
+        acceptRejoin,
+        declineRejoin,
       }}
     >
       {children}

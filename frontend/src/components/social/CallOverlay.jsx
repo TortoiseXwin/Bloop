@@ -1095,7 +1095,39 @@ export default function CallOverlay() {
     );
   }
 
-
+  if (rejoinPrompt) {
+  const who = rejoinPrompt.peerName || 'your match';
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 9999, background: 'rgba(0,0,0,0.7)',
+      display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 20px' }}>
+      <div style={{ background: shell.bg, borderRadius: 24, width: '100%', maxWidth: 340,
+        boxShadow: '0 24px 64px rgba(0,0,0,0.5)', overflow: 'hidden' }}>
+        <div style={{ padding: '24px 20px 16px', textAlign: 'center' }}>
+          <div style={{ fontSize: 17, fontWeight: 800, marginBottom: 6 }}>
+            Rejoin your call with {who}?
+          </div>
+          <div style={{ fontSize: 13, color: shell.sub }}>
+            The call is still active. Do you want to reconnect?
+          </div>
+        </div>
+        <div style={{ height: 1, background: shell.line }} />
+        <div style={{ padding: '16px 18px 18px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <button type="button" className="cs-act" autoFocus onClick={acceptRejoin}
+            style={{ height: 48, borderRadius: 15, border: 'none', width: '100%',
+              background: 'linear-gradient(135deg, #f43f5e 0%, #fb7185 50%, #fbbf24 100%)',
+              color: '#fff', fontSize: 14.5, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>
+            Rejoin call
+          </button>
+          <button type="button" className="cs-act" onClick={declineRejoin}
+            style={{ height: 42, borderRadius: 13, border: 'none', background: 'transparent',
+              color: shell.sub, fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+            End call
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
   if (!activeCall) return endSummaryToast || null;
 

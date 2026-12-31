@@ -36,11 +36,11 @@ async function earnerBoostMultiplier(db, callType) {
 function switchSplit(session,videoRate)
 {
   if(session.video_switch_secs == null || session.call_type !== 'video') return null;
-  const audioSecs = Match.max(0, Number(session.video_switch_secs) || 0);
+  const audioSecs = Math.max(0, Number(session.video_switch_secs) || 0);
   const ratio = (Number(session.switch_audio_rate_coins) || PAYER_RATES.audio.standard) / videoRate;
   return {
     audioSecs,
-    toEquiv: (x) => (x === Infinity ? Infinity : Match.floor(Math.min(x,audioSecs) * ratio + Math.max(0,x - audioSecs))),
+    toEquiv: (x) => (x === Infinity ? Infinity : Math.floor(Math.min(x,audioSecs) * ratio + Math.max(0,x - audioSecs))),
   };
 }
 

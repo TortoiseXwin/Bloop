@@ -14,7 +14,7 @@ const {
   switchSplit,
   CALL_BILLING,
 } = require('../services/callBillingService');
-const { clearBillingTimer, registerBillingTimer, clearActivaeCallMarkers } = require('../services/cleanupService');
+const { clearBillingTimer, registerBillingTimer, clearActiveCallMarkers } = require('../services/cleanupService');
 const pushService = require('../services/pushService');
 const chatRules = require('../services/chatRules');
 const sessionStore = require('../services/sessionStore');

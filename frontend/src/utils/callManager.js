@@ -462,4 +462,27 @@ export class CallManager {
     this.onConnectionPaused = null;
     this.onConnectionResumed = null;
   }
+
+ async addVideoTrack() {
+  if (!this.pc || !this.localStream) throw new Error('No peer connection');
+  const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+  const videoTrack = stream.getVideoTracks()[0];
+  if (!videoTrack) throw new Error('No video track');
+  this.localStream.addTrack(videoTrack);
+  this.pc.addTrack(videoTrack, this.localStream);
+  return videoTrack;
+}
+
+async renegotiate() {
+  if (!this.pc || this.pc.signalingState !== 'stable') return null;
+  if (this._makingOffer) return null;
+  this._makingOffer = true;
+  try {
+    const offer = await this.pc.createOffer();
+    await this.pc.setLocalDescription(offer);
+    return offer;
+  } finally {
+    this._makingOffer = false;
+  }
+}
 }
